@@ -1,34 +1,20 @@
+import { COLECOES_NUCLEO, FILTROS_ACEITOS, POR_PAGINA_NUCLEO } from './imobiliario';
+
 /**
- * Cliente único do núcleo imobiliário (spec 5.25, D-140). É o ÚNICO arquivo
- * da app que chama `urbiVerso.modulo('imobiliario', caminho)`; um teste
- * reprova outro que o chame. Toda leitura do núcleo para tela passa aqui:
- * paginação em laço, allowlist de filtros, conferência na volta, cache de
- * 60 s e erro de flag como estado, nunca como tela quebrada.
+ * Cliente único do núcleo imobiliário na tela (spec 5.25, D-140). Chama as
+ * rotas da própria app (`/imobiliario/...`), que buscam no módulo pelo
+ * servidor; nenhum arquivo do frontend chama o módulo direto, e um teste
+ * reprova. Toda leitura do núcleo para tela passa aqui: paginação em laço,
+ * allowlist de filtros, conferência na volta, cache de 60 s e erro de flag
+ * como estado, nunca como tela quebrada.
  *
- * Nunca: detalhe de matrícula, `/pessoas`, `/:id/pessoas`, `transacoes`,
- * filtro `bbox`. Não remonta `id_legivel` nem `area_efetiva`.
+ * A rota não serve `/pessoas`, `transacoes`, `bbox` nem certidão ou
+ * proprietário de matrícula. Não remonta `id_legivel` nem `area_efetiva`.
  */
 
-/** Por chamada, `por_pagina` máximo do núcleo (nucleo.md:446). */
-export const POR_PAGINA_NUCLEO = 200;
 /** Teto do laço: 50 páginas = 10 000 linhas; passou, a tela diz "lista grande demais". */
 export const TETO_PAGINAS_NUCLEO = 50;
 export const CACHE_NUCLEO_MS = 60_000;
-
-/** Filtros de igualdade que o núcleo aceita, conferidos no SDK 100 em 2026-10-17 (nucleo.md:459). */
-export const FILTROS_ACEITOS: Readonly<Record<string, readonly string[]>> = {
-  lotes: ['parcelamento_id', 'incorporacao_id', 'matricula_id'],
-  glebas: ['matricula_id'],
-  unidades: ['incorporacao_id', 'matricula_id'],
-  parcelamentos: ['setor_habitacional_id'],
-  incorporacoes: [],
-  matriculas: [],
-  'setores-habitacionais': [],
-};
-
-/** Coleções que a app lê. Matrícula só pela listagem (o detalhe traz certidão e proprietários). */
-export const COLECOES_NUCLEO = Object.keys(FILTROS_ACEITOS);
-const DETALHE_PERMITIDO = new Set(['lotes', 'glebas', 'unidades', 'parcelamentos', 'incorporacoes', 'setores-habitacionais']);
 
 export type EstadoNucleo = 'resolve' | 'nao_encontrado' | 'sem_permissao' | 'indisponivel';
 
@@ -74,7 +60,7 @@ export interface ClienteNucleo {
   limpar(): void;
 }
 
-/** Cria o cliente sobre um chamador (o `urbiVerso.modulo` na tela; um falso no teste). */
+/** Cria o cliente sobre um chamador (a rota `/imobiliario` da app na tela; um falso no teste). */
 export function criarClienteNucleo(chamar: Chamador, agora: () => number = Date.now): ClienteNucleo {
   const cache = new Map<string, { em: number; valor: Promise<any> }>();
 
@@ -125,14 +111,6 @@ export function criarClienteNucleo(chamar: Chamador, agora: () => number = Date.
 
     async ler(colecao, id) {
       conferirColecao(colecao);
-      if (colecao === 'matriculas') {
-        // Matrícula: nunca o detalhe (certidão e proprietários); escolhida por id na listagem cacheada.
-        const l = await this.listar('matriculas');
-        if (l.erro) return { estado: l.erro.estado, registro: null, erro: l.erro };
-        const reg = l.linhas.find((m) => Number(m.id) === Number(id)) ?? null;
-        return reg ? { estado: 'resolve', registro: reg, erro: null } : { estado: 'nao_encontrado', registro: null, erro: textoErro({ status: 404 }) };
-      }
-      if (!DETALHE_PERMITIDO.has(colecao)) throw new Error(`Detalhe não lido pela app: ${colecao}`);
       try {
         const reg = await obter(`/${colecao}/${Number(id)}`);
         return { estado: 'resolve', registro: reg, erro: null };
@@ -148,12 +126,12 @@ export function criarClienteNucleo(chamar: Chamador, agora: () => number = Date.
   };
 }
 
-interface ComModulo { modulo(slug: string, caminho: string): Promise<any> }
-declare const urbiVerso: ComModulo;
+interface ComApi { api(caminho: string): Promise<any> }
+declare const urbiVerso: ComApi;
 
 let padrao: ClienteNucleo | null = null;
-/** O cliente da sessão, sobre `urbiVerso.modulo('imobiliario', …)`. */
+/** O cliente da sessão, sobre as rotas `/imobiliario/...` da app. */
 export function nucleo(): ClienteNucleo {
-  padrao ??= criarClienteNucleo((caminho) => urbiVerso.modulo('imobiliario', caminho));
+  padrao ??= criarClienteNucleo((caminho) => urbiVerso.api(`/imobiliario${caminho}`));
   return padrao;
 }

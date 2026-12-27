@@ -181,7 +181,7 @@ A v0.6 incorpora as respostas do dono às pendências da v0.5 e corrige três pr
   vivem no esquema da app (D-136), com catálogo de atributos extensível sem release (D-137);
   alguns se ligam ao imóvel do núcleo imobiliário por `vinculos_nucleo` (D-138); a dependência do
   imobiliário entra no MVP com `versao_min` 1.0.0 (D-139, revê a D-06), por um cliente único no
-  frontend (D-140); a geometria oficial do lote, no módulo `geo`, entra quando o contrato estiver
+  frontend sobre rotas da própria app (D-140); a geometria oficial do lote, no módulo `geo`, entra quando o contrato estiver
   no SDK (D-141, P-49).
 - Fecham P-42 a P-45, P-47 e P-48; entram P-49 e os riscos R-51 a R-58.
 
@@ -628,7 +628,7 @@ quando o ganho justifica.
 | Arquivos | CSV de importação, anexo de carga manual (PDF, planilha, imagem; v0.6), shards dos dados públicos, KML/KMZ importado | colunas `arquivo` |
 | Permissões | níveis + papéis `curador`, `operador` e `estrategico` (v0.5) e `decisor` (v0.6; D-130); **rotas pessoais** para as visões salvas (D-80) e a telemetria de uso (`/pessoal/uso`) | `roles` + `export const rotasPessoais` |
 | Hooks de ciclo de vida | `aoIniciar` (dispara a semente memoizada, que as rotas aguardam, e reconcilia as inscrições) e `aoEncerrar` (cancela lote em voo) | exports |
-| Módulos (dependência, v0.6) | leitura ao vivo do núcleo imobiliário (`imoveis`, `parcelamentos`, `incorporacoes`, `matriculas`, `setores_habitacionais`), só no frontend, pelo cliente único `comum/nucleo-cliente.ts`; a app guarda só o vínculo em `vinculos_nucleo` (seções 5.25 e 15.1a; D-139, D-140) | `dependencias` |
+| Módulos (dependência, v0.6) | leitura ao vivo do núcleo imobiliário (`imoveis`, `parcelamentos`, `incorporacoes`, `matriculas`, `setores_habitacionais`) por rotas da própria app (`/imobiliario/...`, sobre `req.modulos.imobiliario.chamar`), que a tela chama pelo cliente único `comum/nucleo-cliente.ts`; a app guarda só o vínculo em `vinculos_nucleo` (seções 5.25 e 15.1a; D-139, D-140) | `dependencias` |
 
 Não usa na V1: Segregação por conta (um território não é um tenant; C-82), Páginas
 públicas (D-02), Webhooks de entrada, Disparadores, Wiki, Email, Slack direto (a notificação por
@@ -703,7 +703,7 @@ motivo; **referência**: doc de processo ou de conceito que a app segue, sem ado
 | `autenticacao.md` | Autenticação | adota | 1 | A app não faz auth: lê `req.contexto` (`usuario.id`, `nivelApp`, `rolesApp`) e nunca `tipo` nem `natureza`, que chegam redigidos (§14; C-52). |
 | `banco-de-dados.md` | Dados | adota | 1 | Todo o `schema.json` (§5), `req.dados`, `sql_declarado` para ranking e janelas, `busca_texto`, `acesso_externo` explícito e `atualizarSe` com coluna `versao` (C-10, C-15 a C-29; D-83, D-88). A grade lê por `varrerTudo` porque `listar` sempre paga `COUNT(*)` (C-27). `uso_eventos` é tabela `pessoal` (§5.23); histórico e registro congelado ligam ao cadastro por FK `restringir` (§5.1); as tabelas das áreas próprias são `restrito` e só as rotas da app as leem (§14). |
 | `barramento.md` | Eventos e Notificações | adota | 3 | Bloco `erros` (oito erros de operação, com `cadeia_mensal_parada`) e `eventos` (`lacuna_cadastro`, `continuar_coleta`, `analise_concluida` e, na v0.6, `extracao_concluida`), listener `reagir` e inscrição do `curador` por escopo no `aoIniciar` (§13; C-08, C-13, C-47 a C-50; D-14, D-85). Erro só é visível ao admin, por isso a Operação lê estado em tela (C-48). |
-| `compatibilidade.md` | Compatibilidade e quebra retroativa | referência | 0 | Rege os dois pisos (`sdk_min: 131`, `shell_min: "0.58.1"`, §3.3; C-01, C-02) e o registro de obsolescências (C-03): a conferência original não achou uso, mas no SDK 131 a spec usa `urbiVerso.modulo` na tela (`urbiverso-modulo-em-app`, `mount-modulo-por-app`; #256) e não declara o bloco `rotas` (`rota-nao-declarada`; #257). |
+| `compatibilidade.md` | Compatibilidade e quebra retroativa | referência | 0 | Rege os dois pisos (`sdk_min: 131`, `shell_min: "0.58.1"`, §3.3; C-01, C-02) e o registro de obsolescências (C-03): a conferência original não achou uso, no SDK 131 a tela deixou de chamar o módulo pelo navegador (`urbiverso-modulo-em-app`, `mount-modulo-por-app`; #256), e o bloco `rotas` só declara as rotas `/imobiliario/...`: faltam as demais (`rota-nao-declarada`; #257). |
 | `config-app.md` | Config da App | adota | 1 | Parâmetros declarativos de §4.3 (`bool`, `numero`, `string`, `texto_longo`; sem JSON nem lista, por isso `series_macro_config` virou tabela) e as abas nativas de §10.8 (C-07, C-84; D-90). Sem `telas_config`. |
 | `contas.md` | Segregação por Conta | não adota | — | App interna de colaborador, sem tenant: um território não é conta, e a 4ª camada de permissões cobre autor e responsável (§3.2, §14; C-82). |
 | `disparadores.md` | Disparadores | não adota | — | Nenhuma outra app da instância precisa acionar ação desta, nem esta de outra; o funil de âncoras fica no CRM (D-45). Reabre se um CRM no UrbiVerso quiser receber a ficha. |
@@ -716,8 +716,8 @@ motivo; **referência**: doc de processo ou de conceito que a app segue, sem ado
 | `icones.md` | Ícones | adota | 1 | Sem declaração: o `icone` de cada folha do `nav` é classe FontAwesome (§4.1) e as telas usam `<urbi-icone>`; nenhum glyph custom `ubv`. |
 | `lixeira.md` | Lixeira | adota | 1 | Aba nativa da Config para o admin, porque toda tabela de cadastro tem `soft_delete` (§5.1, §10.8); é a lixeira manual que dispensa tela própria de restauração (C-84). A purga de anúncio com retrato e de área com ficha é recusada por desenho (FK `restringir`, §5.1). Ver pontos de atenção. |
 | `modulos-autoria.md` | Módulos, autoria | não adota | — | A app é app, não módulo: não publica `modulo.js`, entidades nem componentes expostos. |
-| `modulos.md` | Módulos, dependência | adota | 1 (15.1a) | *v0.6:* dependência de `urbiverso/modulos-urbiverso::imobiliario` com `versao_min: "1.0.0"` e `ler` em `imoveis`, `parcelamentos`, `incorporacoes`, `matriculas` e `setores_habitacionais`, sem `transacoes` (§4.1; D-139, C-81). O imobiliário vira pré-requisito: ausente ou abaixo de 1.0.0, a instalação recusa e a app não sobe (modulos.md:67-70). Leitura só no frontend, por `urbiVerso.modulo`, no cliente único (D-140); `req.modulos` não existe em rotina (modulos.md:296-301). Referência só lógica, sem `tabela_ref` (modulos.md:394), em `vinculos_nucleo` (§5.25; D-138). Flags ligadas pelo admin com alçada `nucleo` na aba Núcleo (§15.−1). |
-| `nucleo.md` | Núcleo, dados compartilhados | referência | 1 (15.1a) | *v0.6:* rotas, campos e filtros do imobiliário 1.0.0 que o cliente único lê: lote, gleba e unidade sob a flag `imoveis`, paginação até 200 e filtro fora da allowlist ignorado calado (nucleo.md:454, 459), por isso a conferência na volta (§5.25; R-55). Nunca o detalhe de matrícula nem `/pessoas`, que trazem dado pessoal (§22). O imobiliário 1.0.0 não tem geometria; o `geo` e o `feicao_id` não estão no SDK 100 (P-49). O contrato antigo (`req.nucleo`, `dependencias_nucleo`) está em obsolescência e nunca entra (C-03). |
+| `modulos.md` | Módulos, dependência | adota | 1 (15.1a) | *v0.6:* dependência de `urbiverso/modulos-urbiverso::imobiliario` com `versao_min: "1.0.0"` e `ler` em `imoveis`, `parcelamentos`, `incorporacoes`, `matriculas` e `setores_habitacionais`, sem `transacoes` (§4.1; D-139, C-81). O imobiliário vira pré-requisito: ausente ou abaixo de 1.0.0, a instalação recusa e a app não sobe (modulos.md, Declarar no manifesto). Leitura por rota da própria app, com `req.modulos.imobiliario.chamar` (D-140); `req.modulos` não existe em rotina (modulos.md, Onde `req.modulos` não existe). Referência só lógica, sem `tabela_ref` (modulos.md, O que ainda não existe), em `vinculos_nucleo` (§5.25; D-138). Flags ligadas pelo admin com alçada `nucleo` na aba Núcleo (§15.−1). |
+| `nucleo.md` | Núcleo, dados compartilhados | referência | 1 (15.1a) | *v0.6:* rotas, campos e filtros do imobiliário 1.0.0 que o cliente único lê: lote, gleba e unidade sob a flag `imoveis`, paginação até 200 e filtro fora da allowlist ignorado calado (nucleo.md, Filtros de igualdade exata), por isso a conferência na volta (§5.25; R-55). Certidão e proprietário de matrícula nunca saem do servidor, e `/pessoas` nunca é lido, porque são dado pessoal (§22). O imobiliário 1.0.0 não tem geometria; o `geo` e o `feicao_id` não estão no SDK 100 (P-49). O contrato antigo (`req.nucleo`, `dependencias_nucleo`) está em obsolescência e nunca entra (C-03). |
 | `overview.md` | Visão geral (manifesto, exports, navegação, `urbiVerso.fetch`) | adota | 0 | Manifesto e exports reconhecidos (§4.1, §4.2; C-14), `nav` com onze folhas sob o teto de 20 (C-04, D-86), hooks `aoIniciar` e `aoEncerrar` (C-11, C-12), sub-rotas e erros do `api()` com teto de corpo de 100 kB (C-69, C-70, C-78; D-92). Início em `/`, a mesma tela do Home que o shell põe no menu (§4.1); como o `aoIniciar` roda depois do `listen`, as rotas aguardam a semente (§4.2); tags com prefixo `intel-imob-` e registro que tolera a reavaliação do bundle (§3.1). |
 | `paginas-publicas.md` | Páginas Públicas | não adota | — | App só autenticada (D-02); sem `rotas_publicas` nem `paginas_publicas`. A hipótese de mapa público em §15.7 não está desenhada. |
 | `permissoes.md` | Sistema de Permissões | adota | 1 | Permissão padrão nenhuma, níveis com papéis `decisor` (v0.6), `curador` e `operador`, contrato método→nível, admin que autoatribui papel (§14; C-51, C-53, C-56; D-13, D-18), `rotasPessoais` para visões salvas (C-54, D-80) e 4ª camada "autor, responsável ou curador" nas áreas, declarada em `comum/regras-objeto.ts` e coberta por uma matriz rota × perfil (§18.1). Papel `estrategico` sob `leitura` para as áreas próprias (§4.1, §14) e `POST /pessoal/uso` em `rotasPessoais` (T6). |
@@ -3436,29 +3436,40 @@ Regras:
 
 #### Cliente do núcleo (`comum/nucleo-cliente.ts`, código; D-140)
 
-O backend só confere o id na criação do vínculo; toda leitura do núcleo para tela é do frontend,
-por um cliente único:
+A tela lê o núcleo por um cliente único, que chama rotas da própria app; o backend busca no módulo
+por `req.modulos.imobiliario.chamar('GET', …)` (`backend/rotas/imobiliario.ts`, 6.23). Chamar o
+módulo pelo navegador (`urbiVerso.modulo`, `/modulos/<slug>`) está em obsolescência no SDK 131.
 
-- **Único ponto.** É o único arquivo que chama `urbiVerso.modulo('imobiliario', caminho)`; um teste
-  reprova outro arquivo da app que o chame.
+- **Único ponto.** Só `comum/nucleo-cliente.ts` chama `/imobiliario/...`; um teste reprova
+  `urbiVerso.modulo(` e `/modulos/<slug>` em qualquer arquivo do frontend ou de `comum/`.
+- **A rota não é repasse aberto.** Só as coleções e os filtros de `comum/imobiliario.ts`; o resto
+  responde `400` (`COLECAO_NAO_PERMITIDA`, `FILTRO_INVALIDO`). O status e o código do módulo passam
+  pela rota (`403 NUCLEO_FLAG_*`, `404`); sem o módulo, `503 NUCLEO_INDISPONIVEL`. Com `5xx` ou
+  resposta que não é JSON, status e código ficam, mas o texto é uma mensagem da app. No detalhe por
+  id, registro removido no núcleo responde `404` em qualquer coleção. Registro aninhado na resposta
+  do módulo é descartado.
+- **Matrícula com lista fechada:** `id`, `id_legivel`, `numero`, `cri`, `uf`, `status`, `area` e
+  `confiabilidade`. Por id, o servidor lê o detalhe do módulo e só esses campos saem:
+  `buscarPorChave` não devolve `id_legivel` nem `confiabilidade`, que são derivados, e a listagem não
+  filtra por id. Assim a matrícula resolve com qualquer total no núcleo.
+- **Sem cache no servidor:** o resultado depende da permissão de quem chama.
 - **Paginação em laço.** `por_pagina = 200` (o máximo), página a página até a página incompleta,
   com teto de 50 páginas (10 000 linhas); passou do teto, a tela diz "lista grande demais" em vez
   de mostrar parcial. 6 200 lotes são 32 requisições.
-- **Allowlist de filtros datada.** `FILTROS_ACEITOS`, conferida no SDK 100 em 2026-10-17
-  (nucleo.md:459): `lotes` aceita `parcelamento_id`, `incorporacao_id` e `matricula_id`; `glebas`,
+- **Allowlist de filtros datada.** `FILTROS_ACEITOS`, conferida no SDK 131 em 2026-12-27
+  (nucleo.md, Filtros de igualdade exata): `lotes` aceita `parcelamento_id`, `incorporacao_id` e `matricula_id`; `glebas`,
   `matricula_id`; `unidades`, `incorporacao_id` e `matricula_id`; `parcelamentos`,
   `setor_habitacional_id`. Filtro fora da lista não é enviado e se aplica no cliente.
 - **Conferência na volta.** Filtro fora da lista é ignorado calado pelo núcleo e devolve a lista
-  inteira (nucleo.md:454). Toda linha devolvida é conferida contra o filtro enviado; a que não casa
+  inteira (nucleo.md, Filtros de igualdade exata). Toda linha devolvida é conferida contra o filtro enviado; a que não casa
   é descartada, e a tela mostra "o núcleo ignorou um filtro" (R-55).
 - **Cache de 60 s** por caminho, em memória da sessão: o núcleo não publica evento.
 - **Erros de flag.** `403 NUCLEO_FLAG_DESLIGADA` e `403 NUCLEO_FLAG_NAO_PEDIDA` viram banner
   ("o admin da instância precisa ligar a leitura de <entidade> na aba Núcleo da app"), e a camada
   e a seção da ficha ficam desabilitadas, sem quebrar a tela (6.22).
 - **Agregação no cliente.** Contagens e somas (lotes por parcelamento, área efetiva somada) são
-  feitas no frontend; não há leitura em lote por lista de ids. Matrícula é lida pela listagem,
-  paginada e cacheada, e escolhida por id.
-- **Nunca** o detalhe de matrícula (traz certidão e proprietários), `/pessoas` nem
+  feitas no frontend; não há leitura em lote por lista de ids.
+- **Nunca** certidão, ônus ou proprietário de matrícula fora do servidor; nunca `/pessoas` nem
   `/:id/pessoas`, que são dado pessoal (seção 22); nunca `transacoes`; nunca o filtro `bbox` (o
   imobiliário responde `501`) nem componente `imobiliario-*`. Busca textual do núcleo não ignora
   acento, e a tela avisa.
@@ -3477,7 +3488,8 @@ por objeto** onde a coluna Papel diz `obj.` (T4, abaixo) e **nunca** afrouxa o d
 Convenções:
 
 - Lista responde `{ dados, total, pagina, por_pagina, paginas }` (envelope do framework) com
-  `por_pagina` limitado a 100 na borda da app (`Math.min(…, 100)`).
+  `por_pagina` limitado a 100 na borda da app (`Math.min(…, 100)`). Exceção: `GET
+  /imobiliario/:colecao` aceita até 200, o máximo do núcleo (`POR_PAGINA_NUCLEO`, 5.25).
 - Filtro de cidade: `?cidade=<slug>`; com uma cidade só, é opcional e resolve para ela.
 - Erro responde `{ erro: true, codigo, mensagem, detalhes? }`, e o frontend lê `e.status`,
   `e.codigo` e `e.detalhes` do `Error` que `urbiVerso.api()` lança. **`detalhes` chega
@@ -4050,6 +4062,8 @@ interface ResultadoViabilidade {
 | `ATRIBUTO_EM_USO` | 409 | mudar `codigo` ou `tipo_valor`, retirar tipo de `aplica_a` ou remover atributo que tem valor gravado; o caminho é inativar (v0.6) |
 | `ATRIBUTO_NAO_APLICA` | 422 | atributo cujo `aplica_a` não inclui o tipo do objeto (v0.6) |
 | `ATRIBUTO_VALOR_INVALIDO` | 422 | valor que não casa com `tipo_valor`, com as `opcoes` ativas ou com a unidade (v0.6) |
+| `COLECAO_NAO_PERMITIDA` | 400 | coleção do imobiliário fora das que a app lê (5.25) |
+| `NUCLEO_INDISPONIVEL` | 503 | módulo imobiliário ausente no request (5.25) |
 | `VINCULO_NAO_PERMITIDO` | 422 | combinação objeto × entidade fora de `comum/vinculos.ts`, ou imóvel sem `nucleo_subtipo` (v0.6; 5.25) |
 | `VINCULO_NUCLEO_INEXISTENTE` | 422 | o id não existe no imobiliário (`buscarPorChave` não o achou) (v0.6) |
 
@@ -4082,7 +4096,9 @@ Rotina que falha devolve `{ ok: false, erro: <mensagem> }`, nunca só `ok: false
 | GET | `/objetos/:tipo/:id/atributos` | leitura, obj. ler | valores do objeto com a definição, por `grupo` |
 | PUT | `/objetos/:tipo/:id/atributos` | curador (área de estudo: obj. escrever) | grava um lote de valores do objeto (`{ atributo_id, valor, fonte, observado_em, versao }`), cada um por `atualizarSe`; valor nulo apaga |
 | GET | `/atributos/:id/distribuicao?objeto_tipo&filtros` | leitura | contagem, mínimo, máximo, mediana e P25–P75 de `valor_num` no recorte, com a supressão por n (5.1); só `numero` |
-| GET | `/vinculos-nucleo?objeto_tipo&objeto_id&entidade&nucleo_id` | leitura (área própria: obj. ler) | vínculos; a resolução contra o núcleo é do frontend (5.25) |
+| GET | `/imobiliario/:colecao?busca&<filtro aceito>&pagina&por_pagina` | leitura | página de uma coleção do núcleo, até 200 por página; coleção ou filtro fora da allowlist, `400` (5.25) |
+| GET | `/imobiliario/:colecao/:id` | leitura | um registro do núcleo; matrícula só com a lista fechada de campos (5.25) |
+| GET | `/vinculos-nucleo?objeto_tipo&objeto_id&entidade&nucleo_id` | leitura (área própria: obj. ler) | vínculos; a tela resolve cada um por `/imobiliario/:colecao/:id` (5.25) |
 | POST | `/vinculos-nucleo` | curador | cria; confere a combinação e a existência do id por `buscarPorChave`; grava `alteracoes_cadastro` |
 | PATCH | `/vinculos-nucleo/:id` | curador | `notas`, com `versao` |
 | POST | `/vinculos-nucleo/:id/remover`, `/vinculos-nucleo/:id/restaurar` | curador | desfaz e refaz o vínculo (soft delete) |
@@ -5474,7 +5490,7 @@ origem. Nenhum valor de uma aparece na outra.
 - **Do núcleo imobiliário** (rótulo "cadastro oficial · lido agora"), uma linha por vínculo, lida
   pelo cliente único (5.25):
   - lote: `id_legivel`, `area_efetiva`, quadra, conjunto, parcelamento → setor habitacional e
-    matrícula (número e `confiabilidade`, pela listagem de matrículas, nunca pelo detalhe);
+    matrícula (número e `confiabilidade`, só com a lista fechada de campos da 5.25);
   - gleba e unidade: `id_legivel` quando houver, nome, área e matrícula, pela mesma regra;
   - parcelamento: nome, setor habitacional, `status` e `data_registro`;
   - incorporação: o que a listagem traz; matrícula: número, CRI, `status`, área e
@@ -6184,7 +6200,7 @@ a 15.1b e a fase 2 (D-129, D-142).
   `docs/ativacao.md` e no README.
 - `comum/nucleo-cliente.ts` (5.25; D-140), com testes: paginação em laço com teto, conferência
   da volta com uma resposta simulada que ignora o filtro, cache de 60 s, banner para os dois `403`
-  de flag e nenhuma chamada a `/pessoas`, `/:id/pessoas`, detalhe de matrícula ou `bbox`.
+  de flag e nenhuma chamada a `/pessoas`, `/:id/pessoas` ou `bbox`.
 - `vinculos_nucleo` com as rotas de 6.23 e Cadastro › Vínculos com o núcleo, inclusive os
   vínculos que não resolvem (5.25; D-138). Na fase 1 os objetos são contornos e lançamentos; área
   de estudo entra na 15.1b (v0.7), e lote Terracap e empreendimento quando a fase deles cria a
@@ -6727,7 +6743,7 @@ gravada na hipótese de âncora; seção de âncora na ficha detalhada; jornada 
 | D-137 | Catálogo de atributos extensível (`atributos_def`, `atributos_valor`), editável na tela por admin e `curador` sem release, com filtro por faixa sobre `valor_num`, agregação em código e métrica dinâmica no catálogo; atributo usado em cálculo, rotina ou índice é promovido a coluna fixa por release | coluna fixa para todo parâmetro; ou `json` livre por objeto | decisão do dono, 2026-10-17: a equipe cadastra parâmetros ao longo do tempo, e com coluna fixa cada um pediria release, schema e migração; `json` livre não se filtra por índice nem tem tipo e unidade; a promoção existe porque o reconciliador só cria coluna pelo `schema.json` (C-16) |
 | D-138 | `vinculos_nucleo`: junção da app com referência lógica (inteiro, sem `tabela_ref`) a `imoveis` (com subtipo), `incorporacoes`, `parcelamentos` e `matriculas`, N:N, criada por admin ou `curador` em rota autenticada e conferida por `buscarPorChave`, nunca por rotina; vale para áreas de estudo (inclusive `propria`), contornos, lotes Terracap, lançamentos e empreendimentos (fecha P-47) | uma coluna `imobiliario_id` em cada tabela; ou vínculo automático por rotina | `tabela_ref` para tabela de módulo reprova (modulos.md:394); `req.modulos` não existe em rotina (modulos.md:296-301); só alguns objetos têm vínculo, e um objeto pode ter vários; ligar polígono a lote é trabalho manual (precedente: Magis, UP-Urbita/urbigis#18) |
 | D-139 | Dependência de `urbiverso/modulos-urbiverso::imobiliario` com `versao_min: "1.0.0"` e `ler` em `imoveis`, `parcelamentos`, `incorporacoes`, `matriculas` e `setores_habitacionais`, sem `transacoes` nem `pessoas`; o imobiliário vira pré-requisito de instalação e as flags são passo da fase −1; entra no MVP (revê a D-06) | `versao_min: "1.2.0"` com só `imoveis` e `incorporacoes`, no Futuro (v0.5) | decisão do dono, 2026-10-17; 1.2.0 só traz a tela `/imobiliario`, que a app não usa; `reg360` e `nobi` declaram 1.0.0; a Pinguim já roda o 1.3.0; as partes de transação são pessoas (§22) |
-| D-140 | Cliente único do núcleo no frontend (`comum/nucleo-cliente.ts`): único que chama `urbiVerso.modulo`; paginação em laço de 200 com teto; allowlist de filtros datada e conferência das linhas na volta; cache de 60 s; banner para os `403` de flag; agregação no cliente; nunca detalhe de matrícula, `/pessoas`, `bbox` nem componente `imobiliario-*` | chamadas espalhadas pelas telas; ou leitura pelo backend | `req.modulos` só tem `batch`, `chamarSubrecurso`, `atualizar` e `buscarPorChave`, sem listar; filtro fora da allowlist é ignorado calado (nucleo.md:454); o núcleo não publica evento; precedente: reg360 (tradução de caminho num arquivo só, agregação no frontend) |
+| D-140 | Cliente único do núcleo no frontend (`comum/nucleo-cliente.ts`): único que chama as rotas `/imobiliario/...` da app, que buscam no módulo por `req.modulos.imobiliario.chamar` com coleções, filtros e campos de matrícula fechados no servidor (revista no SDK 131, #256; antes, `urbiVerso.modulo`); paginação em laço de 200 com teto; allowlist de filtros datada e conferência das linhas na volta; cache de 60 s; banner para os `403` de flag; agregação no cliente; nunca certidão ou proprietário de matrícula, `/pessoas`, `bbox` nem componente `imobiliario-*` | chamadas espalhadas pelas telas; ou repasse aberto do módulo pela rota | `urbiVerso.modulo` em app está em obsolescência (sai do ar em 2027-03-27) e o SDK 103 trouxe `chamar`; filtro fora da allowlist é ignorado calado (nucleo.md, Filtros de igualdade exata); o núcleo não publica evento; precedente: reg360 (tradução de caminho num arquivo só, agregação no frontend) |
 | D-141 | A camada Núcleo desenha os objetos da app que têm vínculo pela geometria da própria app, com selo; o traçado oficial do lote, do módulo `geo`, fica para quando o contrato estiver no SDK (P-49) | ler o `geo` e o `feicao_id` do imobiliário 1.3.0 pelo que a Pinguim roda; ou filtrar o núcleo por `bbox` | o SDK 100 não tem `geo` nem `feicao_id` (zero ocorrências no bundle) e o que está fora do pacote não existe para a app (`KIT.md`); o `bbox` do imobiliário responde `501` |
 | D-142 | MVP inclui as áreas de estudo mínimas (15.1b, 1 PR): `areas_estudo` com cadastro por desenho ou KMZ (Urbigis/Magis), `tipo`, `estagio`, responsável, vínculo ao núcleo e atributos, com a guarda por objeto e o sigilo de `propria`, sem dossiê, ficha, síntese, tese nem análises; a 4B estende a tabela sem recriá-la (revê a D-129) | áreas de estudo só na 4B, junto com o dossiê | resposta do dono, 2026-10-17: as áreas, inclusive as do Urbigis/Magis, precisam estar cadastradas e ligadas ao núcleo desde o MVP; a tabela não depende de fase posterior, e o dossiê sim |
 | D-143 | Lentes de aptidão, bolsões (Gi*) e análise de recorte em tela saem da V1 para o Futuro (15.7), com slot, parâmetro, rotas, tabela, aba e achado; áreas gêmeas ficam (fecha P-46) | manter as três na V1 | resposta do dono, 2026-10-17; nenhuma das três serve a jornada (R-36), e áreas gêmeas servem à J3 |
@@ -6823,10 +6839,10 @@ D-101):
   formatos de `purchase_*`); vocabulário de URL do mapa (ida e volta); `urlSegura()` (só
   `http`/`https`, o resto vira `null`); supressão por amostra (mediana com n ≥ 5, P25/P75 com
   n ≥ 10, variação entre meses com n ≥ 20 nos dois, abaixo disso `null` com `amostra_pequena`).
-- **Núcleo e atributos (v0.6):** o cliente do núcleo com `urbiVerso.modulo` falso (laço até a
+- **Núcleo e atributos (v0.6):** o cliente do núcleo e as rotas `/imobiliario/...` com módulo falso (laço até a
   página incompleta e teto, descarte da linha que não casa com o filtro, cache de 60 s, banner
-  para os dois `403`, nenhum caminho proibido); um teste que reprova `urbiVerso.modulo` fora de
-  `comum/nucleo-cliente.ts`; combinações de `comum/vinculos.ts`; um valor por `tipo_valor`,
+  para os dois `403`, coleção e filtro fora da allowlist recusados, nenhum campo de matrícula fora da lista fechada);
+  um teste que reprova `urbiVerso.modulo` e `/modulos/<slug>` no frontend e em `comum/`; combinações de `comum/vinculos.ts`; um valor por `tipo_valor`,
   `aplica_a` e filtro por faixa em `atributos_valor`.
 - **Parser:** uma fixture real por fonte e por caso (ativo com JSON-LD, ativo só com meta,
   inativo por marcador, bloqueado por captcha, listagem com `ItemList`), resultado esperado em
@@ -7180,8 +7196,10 @@ O medidor acima é quem confere o efeito: operação acima do alvo reprova no QA
 
 Polígono até `poligono_max_km2` e `poligono_max_vertices`; polígono na querystring até
 `polyline_max_vertices` (D-92); raio até `raio_max_m`; até 4 anéis; até 6 áreas em comparação;
-até 12 métricas por pedido de enriquecimento; `por_pagina` até 100; exportação até 50 000 linhas.
-Acima, o erro da seção 6.22, com o limite numa linha de `detalhes`.
+até 12 métricas por pedido de enriquecimento; `por_pagina` até 100 (até 200 em `GET
+/imobiliario/:colecao`, 5.25); exportação até 50 000 linhas.
+Acima, o erro da seção 6.22, com o limite numa linha de `detalhes`. Exceção: `por_pagina` acima
+do teto não dá erro; a app o reduz ao teto (`paginacao`, em `rotas/comum.ts`).
 
 Limites da plataforma (v0.4): corpo JSON até **100 KB** (`413 CORPO_MUITO_GRANDE`, C-78); upload
 até o `tamanho_max_mb` da coluna, limitado pelo cap global da instância, que o bundle não publica
@@ -7237,7 +7255,7 @@ apaga é `limpar_retencao` (7.13; C-41, R-44).
 | Áreas próprias e teses | `areas_estudo` (`tipo = propria`) e tudo que pende delas (seção 14) | sigilo comercial: só quem tem `estrategico` ou `curador`, ou é o responsável, vê; para os demais, `404` e ausência em listas e exportações (v0.5). Ficha e pacote marcados "uso interno". Ficam na Pinguim, protegidas pela permissão por pessoa e pelo papel `estrategico`; nunca no repositório, que é público (v0.6). Lista oficial: do núcleo e do Urbigis/Magis, por vínculo (5.25; P-47 fechada) |
 | Trilha de saídas de área própria | `area_eventos` (usuário, ação, data) | ficha, pacote, exportação e análise de IA de área própria gravam quem gerou; não há trilha de visualização, que seria telemetria nominal (R-35) |
 | Token do usuário de serviço "Carga" (v0.7) | ambiente da sessão de nuvem que faz a carga (variável do cloud environment) | segredo: nunca no repositório, que é público, nem em log, relatório ou mensagem; criado, renovado e revogado pela skill `instancia-urbiverso` (11.5; R-60) |
-| Dado do núcleo imobiliário | lido ao vivo pelo cliente único (5.25), nunca gravado na app (v0.6) | só listagens e detalhe de lote, gleba, unidade, parcelamento e incorporação; nunca o detalhe de matrícula (certidão e proprietários), `/pessoas` nem `/:id/pessoas`; sem `transacoes`, cujas partes são pessoas (D-139, D-140) |
+| Dado do núcleo imobiliário | lido ao vivo pelo cliente único (5.25), nunca gravado na app (v0.6) | listagens e detalhe por rota da app; matrícula só com a lista fechada de campos, e certidão e proprietário nunca saem do servidor; nunca `/pessoas` nem `/:id/pessoas`; sem `transacoes`, cujas partes são pessoas (D-139, D-140) |
 
 ### 22.2 Regras
 

@@ -93,8 +93,20 @@ repositório; o recorte da primeira versão, em `docs/MVP_PROPOSTA.md`.
   `GET /vinculos-nucleo/mapa` (GeoJSON), `POST /vinculos-nucleo` (`objeto_tipo`, `objeto_id`,
   `entidade`, `nucleo_subtipo` quando imóvel, `nucleo_id`, `notas`; `422 VINCULO_NAO_PERMITIDO`,
   `422 VINCULO_NUCLEO_INEXISTENTE`, `403 NUCLEO_FLAG_*`), `PATCH /vinculos-nucleo/:id` (`notas`, com
-  `versao`), `PATCH /vinculos-nucleo/:id/remover|restaurar`. O registro do núcleo é lido pelo
-  frontend, por `comum/nucleo-cliente.ts`.
+  `versao`), `PATCH /vinculos-nucleo/:id/remover|restaurar`. A tela lê
+  o registro ligado pelas rotas abaixo.
+- Núcleo imobiliário (só leitura, buscado no módulo pelo servidor, sem cópia na app):
+  `GET /imobiliario/:colecao?busca&pagina&por_pagina` (até 200 por página, padrão 20) e
+  `GET /imobiliario/:colecao/:id`. `:colecao` é `lotes`, `glebas`, `unidades`, `parcelamentos`,
+  `incorporacoes`, `matriculas` ou `setores-habitacionais`; outra responde
+  `400 COLECAO_NAO_PERMITIDA`. Filtros: `parcelamento_id`, `incorporacao_id` e `matricula_id` em
+  lotes; `matricula_id` em glebas; `incorporacao_id` e `matricula_id` em unidades;
+  `setor_habitacional_id` em parcelamentos; outro responde `400 FILTRO_INVALIDO`. Matrícula traz só
+  `id`, `id_legivel`, `numero`, `cri`, `uf`, `status`, `area` e `confiabilidade`: certidão e
+  proprietário não saem do servidor. Em toda coleção, objeto ou lista aninhada na resposta do
+  módulo (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Por
+  id, registro que não existe ou foi removido responde `404`. Leitura não liberada,
+  `403 NUCLEO_FLAG_*`; sem o módulo, `503 NUCLEO_INDISPONIVEL`. As duas rotas são ferramentas MCP da app, na categoria `imobiliario`.
 - Estudos: `GET /estudos?tipo&estagio&responsavel=<id|eu>&q&atr_*&pagina&formato=csv` (área
   própria fora da lista e do `total` para quem não a lê), `GET /estudos/:id` e `/:id/historico`
   (área que o usuário não lê responde `404`), `POST /estudos` (`geometria`, ou `latitude` e
