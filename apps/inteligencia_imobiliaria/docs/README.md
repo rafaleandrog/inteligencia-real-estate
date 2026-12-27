@@ -65,8 +65,9 @@ Ele consegue:
 
 - **consultar** anúncios (com o resumo de preços), lançamentos, âncoras, fontes, localidades,
   contornos, atributos, vínculos, áreas de estudo, o cadastro imobiliário, o IVV, o FipeZap, a PDAD,
-  os achados de qualidade, as importações e o histórico de alterações, inclusive baixando o CSV das
-  listas;
+  os achados de qualidade, as importações e o histórico de alterações. O CSV ele baixa só das listas
+  de anúncios, lançamentos, âncoras, fontes, localidades, contornos, áreas de estudo e achados de
+  qualidade;
 - **criar e corrigir**, com o papel de sempre: anúncios, lançamentos, âncoras, fontes, localidades,
   contornos, atributos e seus valores, vínculos e áreas de estudo, e mandar para a lixeira ou
   restaurar o que a tela também permite;

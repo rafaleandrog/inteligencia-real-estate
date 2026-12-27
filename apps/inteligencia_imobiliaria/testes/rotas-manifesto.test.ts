@@ -8,14 +8,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rotas, rotasPessoais } from '../backend/rotas';
-import { RAIZ_APP, rotasRegistradas } from './infra';
+import { DEF_ANCORAS, DEF_ANUNCIOS, DEF_FONTES, DEF_LANCAMENTOS } from '../backend/rotas/mercado-cadastro';
+import { lerSchemaDaApp, RAIZ_APP, rotasRegistradas } from './infra';
 
 interface Declaracao {
   rota: string;
   classe?: string;
   categoria?: string;
   subcategoria?: string;
-  campos?: Record<string, { tipo: string; obrigatorio?: boolean }>;
+  campos?: Record<string, { tipo: string; obrigatorio?: boolean; anulavel?: boolean }>;
 }
 
 const manifesto = JSON.parse(readFileSync(join(RAIZ_APP, 'manifesto.json'), 'utf8')) as { rotas: Record<string, Declaracao> };
@@ -62,4 +63,49 @@ test('parâmetro do caminho é campo obrigatório e escalar da ferramenta', () =
       .map((p) => `${nome}: ${p}`),
   );
   assert.deepEqual(faltas, []);
+});
+
+/** Cadastro (prefixo da ferramenta) → tabela do schema.json. */
+const TABELA_DO_CADASTRO: Record<string, string> = {
+  localidades: 'localidades', contornos: 'contornos', anuncios: 'anuncios', lancamentos: 'lancamentos', ancoras: 'ancoras',
+  fontes: 'fontes_portal', atributos: 'atributos_def', vinculos: 'vinculos_nucleo', estudos: 'areas_estudo',
+};
+
+/**
+ * Colunas obrigatórias que o `*_criar` aceita `null`, porque a preparação do
+ * handler põe um valor no lugar (`??`, `??=` ou `!== false`) antes de gravar.
+ * Fora da lista, o `null` vai ao banco ou a rota recusa.
+ */
+const NULL_SUBSTITUIDO_AO_CRIAR: Record<string, string[]> = {
+  anuncios_criar: ['status', 'localidade_texto', 'confianca', 'qualidade', 'observado_em'],
+  lancamentos_criar: ['confianca', 'verificado_em'],
+  ancoras_criar: ['grupo', 'precisao_coordenada', 'confianca', 'url_fonte_coordenada', 'verificado_em', 'status'],
+  fontes_criar: ['slug', 'tipo', 'frequencia', 'parser'],
+  atributos_criar: ['ativo'],
+  estudos_criar: ['tipo', 'estagio'],
+};
+
+test('coluna obrigatória não é anulável ao editar, e ao criar só com substituto no handler', () => {
+  const { tabelas } = lerSchemaDaApp();
+  const faltas = ferramentas.flatMap(([nome, d]) => {
+    const [, cadastro, acao] = /^(.+)_(criar|editar)$/.exec(nome) ?? [];
+    if (!acao) return [];
+    const tabela = tabelas[TABELA_DO_CADASTRO[cadastro]];
+    if (!tabela) return [`${nome}: sem tabela em TABELA_DO_CADASTRO`];
+    const substituidos = acao === 'criar' ? NULL_SUBSTITUIDO_AO_CRIAR[nome] ?? [] : [];
+    return Object.entries(d.campos ?? {})
+      .filter(([c, campo]) => campo.anulavel && tabela.colunas[c]?.obrigatorio && !substituidos.includes(c))
+      .map(([c]) => `${nome}: ${c}`);
+  });
+  assert.deepEqual(faltas, []);
+});
+
+test('campos de criar e editar da fábrica são os das DEF_* e os de controle', () => {
+  const defs = { anuncios: DEF_ANUNCIOS, lancamentos: DEF_LANCAMENTOS, ancoras: DEF_ANCORAS, fontes: DEF_FONTES };
+  for (const [nome, def] of Object.entries(defs)) {
+    for (const [acao, doHandler, controle] of [['criar', def.camposCriar, []], ['editar', def.camposEditar, ['id', 'versao', 'motivo']]] as const) {
+      const campos = Object.keys(manifesto.rotas[`${nome}_${acao}`].campos ?? {}).filter((c) => c !== 'cidade');
+      assert.deepEqual(campos.sort(), [...doHandler, ...controle].sort(), `${nome}_${acao}`);
+    }
+  }
 });
