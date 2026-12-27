@@ -103,7 +103,7 @@
       "descricao": "Lista registros vivos de uma coleção do cadastro imobiliário da instância, uma página por vez, com busca por texto e filtro por id. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Objeto ou lista aninhada (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Recusa coleção ou filtro fora dos aceitos (400), leitura da entidade não liberada pelo admin (403) e módulo imobiliário ausente (503).",
       "campos": {
         "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
-        "busca": { "tipo": "texto", "descricao": "Texto procurado no nome ou identificador; em matriculas, no número, CRI ou UF. Não ignora acento." },
+        "busca": { "tipo": "texto", "descricao": "Texto procurado em colunas de texto da coleção; em matriculas, no número, CRI ou UF. Não use o id legível montado de vários campos (lotes, unidades, matriculas): ele não é coluna. Não ignora acento." },
         "parcelamento_id": { "tipo": "inteiro", "descricao": "Só em lotes: id do parcelamento." },
         "incorporacao_id": { "tipo": "inteiro", "descricao": "Só em lotes e unidades: id da incorporação." },
         "matricula_id": { "tipo": "inteiro", "descricao": "Só em lotes, glebas e unidades: id da matrícula." },

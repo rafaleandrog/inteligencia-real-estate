@@ -7198,7 +7198,8 @@ Polígono até `poligono_max_km2` e `poligono_max_vertices`; polígono na querys
 `polyline_max_vertices` (D-92); raio até `raio_max_m`; até 4 anéis; até 6 áreas em comparação;
 até 12 métricas por pedido de enriquecimento; `por_pagina` até 100 (até 200 em `GET
 /imobiliario/:colecao`, 5.25); exportação até 50 000 linhas.
-Acima, o erro da seção 6.22, com o limite numa linha de `detalhes`.
+Acima, o erro da seção 6.22, com o limite numa linha de `detalhes`. Exceção: `por_pagina` acima
+do teto não dá erro; a app o reduz ao teto (`paginacao`, em `rotas/comum.ts`).
 
 Limites da plataforma (v0.4): corpo JSON até **100 KB** (`413 CORPO_MUITO_GRANDE`, C-78); upload
 até o `tamanho_max_mb` da coluna, limitado pelo cap global da instância, que o bundle não publica
