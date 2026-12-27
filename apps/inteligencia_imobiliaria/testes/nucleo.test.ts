@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { rotas } from '../backend/rotas';
+import { rotas, rotasPessoais } from '../backend/rotas';
 import { esquecerSemente } from '../backend/semente';
 import { OBJETOS_ATIVOS } from '../backend/atributos/catalogo';
 import { OBJETOS, OBJETO_TIPOS } from '../comum/objetos';
@@ -318,7 +318,10 @@ test('mensagem do módulo não sai em 5xx nem com o código genérico; nos demai
 
 test('manifesto: cada rota declarada existe no router', () => {
   const m = JSON.parse(readFileSync(join(RAIZ_APP, 'manifesto.json'), 'utf8'));
-  const existentes = new Set(rotasRegistradas(rotas).map((r) => `${r.metodo} ${r.caminho}`));
+  const existentes = new Set([
+    ...rotasRegistradas(rotas).map((r) => `${r.metodo} ${r.caminho}`),
+    ...rotasRegistradas(rotasPessoais).map((r) => `${r.metodo} /pessoal${r.caminho}`),
+  ]);
   const declaradas = Object.values(m.rotas as Record<string, { rota: string }>).map((r) => r.rota);
   assert.ok(declaradas.includes('GET /imobiliario/:colecao') && declaradas.includes('GET /imobiliario/:colecao/:id'));
   for (const r of declaradas) assert.ok(existentes.has(r), r);
