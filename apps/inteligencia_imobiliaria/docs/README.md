@@ -56,6 +56,30 @@ repositório; o recorte da primeira versão, em `docs/MVP_PROPOSTA.md`.
 - O menu da app tem onze áreas. Cada área entra numa fase; a tela diz quando.
 - O contrato das tabelas está em [Dados](dados.md).
 
+## Com um assistente de IA conectado
+
+Quem liga um assistente de IA à instância pode pedir a ele que use a app. O assistente age como a
+própria pessoa: o que o papel dela não permite, a app recusa do mesmo jeito que na tela.
+
+Ele consegue:
+
+- **consultar** anúncios (com o resumo de preços), lançamentos, âncoras, fontes, localidades,
+  contornos, atributos, vínculos, áreas de estudo, o cadastro imobiliário, o IVV, o FipeZap, a PDAD,
+  os achados de qualidade, as importações e o histórico de alterações, inclusive baixando o CSV das
+  listas;
+- **criar e corrigir**, com o papel de sempre: anúncios, lançamentos, âncoras, fontes, localidades,
+  contornos, atributos e seus valores, vínculos e áreas de estudo, e mandar para a lixeira ou
+  restaurar o que a tela também permite;
+- **conduzir** uma importação CSV já enviada pela tela (refazer a prévia, aplicar, cancelar e, para o
+  admin, desfazer) e resolver achados.
+
+Ele **não** envia arquivos (CSV, KML/KMZ, GeoJSON): o envio continua na tela. Também não filtra
+listas por atributo, não recebe os pontos e as células desenhados no mapa e, para gerar o arquivo
+CSV de uma área própria, vale a mesma regra da tela: ele não sai.
+
+Antes de aplicar, desfazer ou cancelar uma importação, resolver um achado ou gravar atributos, o
+assistente costuma pedir a sua confirmação, porque essas ações não têm volta completa.
+
 ## Para o administrador
 
 - **Acesso.** A liberação é por pessoa. Confira, na instalação, que a permissão padrão da app está
@@ -106,7 +130,7 @@ repositório; o recorte da primeira versão, em `docs/MVP_PROPOSTA.md`.
   proprietário não saem do servidor. Em toda coleção, objeto ou lista aninhada na resposta do
   módulo (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Por
   id, registro que não existe ou foi removido responde `404`. Leitura não liberada,
-  `403 NUCLEO_FLAG_*`; sem o módulo, `503 NUCLEO_INDISPONIVEL`. As duas rotas são ferramentas MCP da app, na categoria `imobiliario`.
+  `403 NUCLEO_FLAG_*`; sem o módulo, `503 NUCLEO_INDISPONIVEL`. As duas rotas são ferramentas MCP da app, na categoria `cadastro`.
 - Estudos: `GET /estudos?tipo&estagio&responsavel=<id|eu>&q&atr_*&pagina&formato=csv` (área
   própria fora da lista e do `total` para quem não a lê), `GET /estudos/:id` e `/:id/historico`
   (área que o usuário não lê responde `404`), `POST /estudos` (`geometria`, ou `latitude` e
@@ -128,3 +152,7 @@ repositório; o recorte da primeira versão, em `docs/MVP_PROPOSTA.md`.
   `/diagnostico/ranking?ano&indicador`, `/diagnostico/comparar?ano&localidades=a,b&kit|indicadores`,
   `/diagnostico/dispersao?ano&leitura`, `/diagnostico/base`. Sem `ano`, vale o de maior cobertura.
 - Importação e carga por agente: ver [Importação](importacao.md).
+- Ferramentas MCP: o bloco `rotas` do manifesto diz, para cada rota, se é ferramenta ou por que não
+  é. Na raiz (`/mcp/apps/inteligencia_imobiliaria`) fica o uso do dia a dia; o resto está em
+  `/mapa`, `/cadastro`, `/estudos`, `/operacao`, `/mercado` e `/diagnostico`, e `/tudo` traz todas.
+  Cidades, execuções e eventos de anúncio e lançamento saem pelas ferramentas `dados_*`.

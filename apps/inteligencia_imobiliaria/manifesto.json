@@ -1,6 +1,6 @@
 {
   "nome": "Inteligência Imobiliária",
-  "versao": "0.1.5",
+  "versao": "0.2.0",
   "descricao": "Oferta, mercado e território do mercado imobiliário, com dado rastreável",
   "identidade": "rafaleandrog/inteligencia-real-estate::inteligencia_imobiliaria",
   "shell_min": "0.58.1",
@@ -97,9 +97,1012 @@
     }
   ],
   "rotas": {
+    "inicio_ler": {
+      "rota": "GET /inicio",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Versão da app e atalhos do menu da tela Início; não traz dado de negócio."
+    },
+    "uso_registrar": {
+      "rota": "POST /pessoal/uso",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Telemetria de navegação que a própria tela envia; um agente não tem tela aberta para registrar."
+    },
+    "cidades_listar": {
+      "rota": "GET /cidades",
+      "classe": "coberta_por",
+      "ferramenta": "dados_listar",
+      "motivo": "As cidades ativas saem da API de dados (tabela cidades, filtro ativa)."
+    },
+    "coletas_listar": {
+      "rota": "GET /coletas",
+      "classe": "coberta_por",
+      "ferramenta": "dados_listar",
+      "motivo": "A mesma lista de execuções, pela API de dados (tabela coletas, filtros tipo, status e disparo)."
+    },
+    "coletas_ler": {
+      "rota": "GET /coletas/:id",
+      "classe": "coberta_por",
+      "ferramenta": "dados_ler",
+      "motivo": "A mesma execução, pela API de dados (tabela coletas)."
+    },
+    "localidades_listar": {
+      "rota": "GET /localidades",
+      "descricao": "Lista as localidades da cidade (RAs, submercados, bairros, municípios), por nome, com o perfil mais recente e o contorno vigente de cada uma. Só consulta. É onde se acha o localidade_id e o código usados nas outras ferramentas.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
+        "tipo": { "tipo": "texto", "descricao": "ra, submercado, bairro, municipio ou agregado." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no nome, nome na fonte e código." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 100." }
+      }
+    },
+    "localidades_ler": {
+      "rota": "GET /localidades/:id",
+      "categoria": "mapa",
+      "descricao": "Lê uma localidade pelo id, com os perfis por ano e as contagens de anúncios ativos, lançamentos e âncoras. Só consulta. Recusa localidade que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "localidades_historico": {
+      "rota": "GET /localidades/:id/historico",
+      "categoria": "mapa",
+      "descricao": "Lista as alterações de uma localidade (quem, quando, o que mudou, com o valor anterior), as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "localidades_criar": {
+      "rota": "POST /localidades",
+      "categoria": "mapa",
+      "descricao": "Cria uma localidade manual (submercado, bairro, município ou agregado) na cidade. Exige o papel curador ou o admin da app (403). Recusa tipo ra, falta de nome ou código (422) e código repetido (409).",
+      "campos": {
+        "tipo": { "tipo": "texto", "obrigatorio": true, "descricao": "submercado, bairro, municipio ou agregado." },
+        "codigo": { "tipo": "texto", "obrigatorio": true },
+        "codigo_romano": { "tipo": "texto", "anulavel": true },
+        "codigo_legado": { "tipo": "texto", "anulavel": true },
+        "numero": { "tipo": "inteiro", "anulavel": true },
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "nome_fonte": { "tipo": "texto", "anulavel": true },
+        "localidade_pai_id": { "tipo": "inteiro", "anulavel": true },
+        "classificacao_fonte": { "tipo": "texto", "anulavel": true },
+        "regra_mapeamento": { "tipo": "texto", "anulavel": true },
+        "nota_metodologica": { "tipo": "texto", "anulavel": true },
+        "vigente_de": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "vigente_ate": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "area_km2": { "tipo": "decimal", "anulavel": true },
+        "ponto_referencia_latitude": { "tipo": "decimal", "anulavel": true },
+        "ponto_referencia_longitude": { "tipo": "decimal", "anulavel": true },
+        "referencia_legal": { "tipo": "texto", "anulavel": true },
+        "qualidade": { "tipo": "texto", "anulavel": true },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "localidades_editar": {
+      "rota": "PATCH /localidades/:id",
+      "categoria": "mapa",
+      "descricao": "Edita uma localidade; o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "nome": { "tipo": "texto" },
+        "localidade_pai_id": { "tipo": "inteiro", "anulavel": true },
+        "classificacao_fonte": { "tipo": "texto", "anulavel": true },
+        "ponto_referencia_latitude": { "tipo": "decimal", "anulavel": true },
+        "ponto_referencia_longitude": { "tipo": "decimal", "anulavel": true },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "nome_fonte": { "tipo": "texto", "anulavel": true },
+        "qualidade": { "tipo": "texto", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "contornos_listar": {
+      "rota": "GET /contornos",
+      "categoria": "mapa",
+      "descricao": "Lista contornos (RAs, trechos rodoviários, áreas desenhadas ou importadas). Peça formato \"lista\" para receber linhas paginadas sem geometria; sem formato a resposta é um GeoJSON com todas as geometrias do filtro, grande. Só consulta. Recusa bbox ou atributo inválido (400).",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "formato": { "tipo": "texto", "descricao": "\"lista\" (recomendado), \"csv\" (arquivo com a exportação) ou vazio para GeoJSON." },
+        "grupo": { "tipo": "texto", "descricao": "Grupo da camada: administrative_regions, poligonais_importadas, poligonais_desenhadas ou road_segments." },
+        "tipo_entidade": { "tipo": "texto", "descricao": "regiao_administrativa, trecho_rodoviario ou area_personalizada." },
+        "status": { "tipo": "texto", "descricao": "ativo ou inativo." },
+        "localidade_id": { "tipo": "inteiro", "descricao": "Id da localidade." },
+        "bbox": { "tipo": "texto", "descricao": "oeste,sul,leste,norte em graus." },
+        "q": { "tipo": "texto", "descricao": "Só com formato \"lista\": texto procurado no nome, categoria e id da planilha." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "contornos_ler": {
+      "rota": "GET /contornos/:id",
+      "categoria": "mapa",
+      "descricao": "Lê um contorno pelo id, com a geometria GeoJSON e a procedência. Só consulta. Recusa contorno que não existe ou está na lixeira (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "contornos_historico": {
+      "rota": "GET /contornos/:id/historico",
+      "categoria": "mapa",
+      "descricao": "Lista as alterações de um contorno, com o valor anterior de cada campo, as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "contornos_criar": {
+      "rota": "POST /contornos",
+      "categoria": "mapa",
+      "descricao": "Cria um contorno a partir de uma geometria GeoJSON; área, perímetro e caixa são calculados. Exige o papel curador ou o admin da app (403). O corpo da requisição é pequeno (cerca de 100 KB): geometria grande entra por arquivo, pela tela.",
+      "campos": {
+        "geometria": { "tipo": "livre", "obrigatorio": true, "descricao": "Geometria GeoJSON em EPSG:4326: { \"type\": \"Polygon\", \"coordinates\": [...] } (ou MultiPolygon, LineString, Point). Recusada se inválida (400)." },
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "categoria": { "tipo": "texto", "anulavel": true },
+        "subcategoria": { "tipo": "texto", "anulavel": true },
+        "estilo": { "tipo": "livre", "descricao": "Objeto JSON de estilo do mapa (preenchimento, contorno, espessura)." },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "descricao": { "tipo": "texto", "anulavel": true }
+      }
+    },
+    "contornos_editar": {
+      "rota": "PATCH /contornos/:id",
+      "categoria": "mapa",
+      "descricao": "Edita um contorno (nome, categoria, estilo, status, vigência ou a própria geometria); o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin (403). Recusa versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "nome": { "tipo": "texto" },
+        "categoria": { "tipo": "texto", "anulavel": true },
+        "subcategoria": { "tipo": "texto", "anulavel": true },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "status": { "tipo": "texto", "descricao": "ativo, inativo." },
+        "descricao": { "tipo": "texto", "anulavel": true },
+        "ordem_camada": { "tipo": "inteiro", "anulavel": true },
+        "vigente_ate": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "estilo": { "tipo": "livre", "descricao": "Objeto JSON de estilo do mapa; null apaga." },
+        "geometria": { "tipo": "livre", "descricao": "Geometria GeoJSON em EPSG:4326: { \"type\": \"Polygon\", \"coordinates\": [...] } (ou MultiPolygon, LineString, Point). Recusada se inválida (400)." },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "contornos_remover": {
+      "rota": "PATCH /contornos/:id/remover",
+      "categoria": "mapa",
+      "descricao": "Manda um contorno para a lixeira; contornos_restaurar desfaz. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "contornos_restaurar": {
+      "rota": "PATCH /contornos/:id/restaurar",
+      "categoria": "mapa",
+      "descricao": "Tira um contorno da lixeira. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "contornos_importar_previa": {
+      "rota": "POST /contornos/importar",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Recebe o upload_id de um arquivo enviado pela tela em dois passos; um agente não tem como enviar o arquivo por ferramenta, e o envelope arquivo não serve porque o handler não recebe os bytes."
+    },
+    "contornos_importar_aplicar": {
+      "rota": "POST /contornos/importar/:importacao_id/aplicar",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Segundo passo do assistente de KML/KMZ da tela: a lista de feições a escolher só volta no envio do arquivo, que é da tela."
+    },
+    "qualidade_listar": {
+      "rota": "GET /qualidade",
+      "categoria": "operacao",
+      "descricao": "Lista os achados de qualidade dos dados, os mais novos primeiro; por padrão só os em aberto. Só consulta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "tabela": { "tipo": "texto", "descricao": "Tabela do achado." },
+        "codigo": { "tipo": "texto", "descricao": "Código do achado, em maiúsculas." },
+        "severidade": { "tipo": "texto", "descricao": "erro, aviso ou info." },
+        "origem": { "tipo": "texto", "descricao": "importacao, rotina, manual ou validacao_escrita." },
+        "importacao_id": { "tipo": "texto", "descricao": "Id da importação, ou vários separados por vírgula." },
+        "resolvido": { "tipo": "texto", "descricao": "\"false\" (padrão, em aberto), \"true\" (resolvidos) ou \"todos\"." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "qualidade_resolver": {
+      "rota": "PATCH /qualidade/:id/resolver",
+      "categoria": "operacao",
+      "descricao": "Marca um achado como resolvido, em definitivo: não há como reabrir. Não corrige o dado. Exige o papel operador ou o admin da app (403). Recusa achado já resolvido (409).",
+      "destrutiva": true,
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "importacoes_tabelas": {
+      "rota": "GET /importacoes/tabelas",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Alimenta o seletor de tabela do assistente de importação da tela."
+    },
+    "importacoes_modelo": {
+      "rota": "GET /importacoes/modelo/:tabela",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Botão \"Baixar modelo\": o cabeçalho CSV vazio para preencher e enviar pela tela."
+    },
+    "importacoes_previa": {
+      "rota": "POST /importacoes/previa",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Recebe o upload_id de um arquivo enviado pela tela em dois passos; um agente não tem como enviar o arquivo por ferramenta, e o envelope arquivo não serve porque o handler não recebe os bytes."
+    },
+    "importacoes_listar": {
+      "rota": "GET /importacoes",
+      "categoria": "operacao",
+      "descricao": "Lista as importações, as mais novas primeiro, com situação, totais e o previsto (inserir, atualizar, ignorar). Só consulta.",
+      "campos": {
+        "tabela_alvo": { "tipo": "texto", "descricao": "Tabela que recebeu o arquivo." },
+        "status": { "tipo": "texto", "descricao": "previa, aplicando, aplicada, falhou, cancelada ou desfeita." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "importacoes_ler": {
+      "rota": "GET /importacoes/:id",
+      "categoria": "operacao",
+      "descricao": "Lê uma importação pelo id, com o relatório e até 1.000 linhas rejeitadas. Só consulta. Recusa importação que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "importacoes_refazer_previa": {
+      "rota": "POST /importacoes/:id/previa",
+      "categoria": "operacao",
+      "descricao": "Refaz a prévia de uma importação CSV ainda em prévia, com outro modo ou com valores padrão para células vazias; não grava dado na tabela alvo. Exige o papel operador ou o admin (403). Recusa importação fora de prévia (409) e modo não aceito (422).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "modo_duplicata": { "tipo": "texto", "descricao": "ignorar, atualizar ou falhar. Sem o campo, mantém o atual." },
+        "padroes": { "tipo": "livre", "descricao": "Objeto { \"coluna\": \"valor\" } usado onde a célula está vazia; soma-se aos já declarados." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "importacoes_cancelar": {
+      "rota": "POST /importacoes/:id/cancelar",
+      "categoria": "operacao",
+      "descricao": "Cancela uma importação em prévia, em definitivo: para importar o arquivo depois é preciso enviá-lo de novo pela tela. Exige o papel operador ou o admin (403). Recusa fora de prévia (409).",
+      "destrutiva": true,
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "importacoes_aplicar": {
+      "rota": "POST /importacoes/:id/aplicar",
+      "categoria": "operacao",
+      "descricao": "Grava na tabela alvo as linhas válidas de uma importação CSV em prévia. No modo atualizar, sobrescreve registros existentes sem guardar o valor anterior. Confira antes com importacoes_ler. Exige o papel operador ou o admin (403). Recusa fora de prévia ou prévia bloqueada (409) e arquivo expirado (410). Com mais de uma cidade ativa, envie cidade: sem ela a importação fica presa em aplicando.",
+      "destrutiva": true,
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "importacoes_desfazer": {
+      "rota": "POST /importacoes/:id/desfazer",
+      "categoria": "operacao",
+      "descricao": "Desfaz uma importação aplicada ou que falhou no meio: as linhas que ela criou e ninguém editou vão para a lixeira; séries publicadas, grade e valores de atributo são apagados de vez. Linhas atualizadas não voltam ao valor anterior. Não se refaz. Só o admin da app (403).",
+      "destrutiva": true,
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "anuncios_mapa": {
+      "rota": "GET /anuncios/mapa",
+      "classe": "coberta_por",
+      "ferramenta": "anuncios_listar",
+      "motivo": "Os mesmos anúncios do filtro, em forma enxuta para desenhar os pontos."
+    },
+    "anuncios_kpis": {
+      "rota": "GET /anuncios/kpis",
+      "descricao": "Resume os anúncios de um recorte: contagem, mediana e P25–P75 do preço e do preço por m², e quantos não têm coordenada exata. Só consulta. Sem status, considera só os ativos. Com amostra pequena, a estatística vem como indisponível.",
+      "campos": {
+        "localidade": { "tipo": "texto", "descricao": "Id da localidade, código (RA_01) ou código legado." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
+        "tipo_imovel": { "tipo": "texto", "descricao": "apartamento, casa, casa_condominio, kitnet, predio, terreno ou nao_classificado; vários separados por vírgula." },
+        "orientacao": { "tipo": "texto", "descricao": "vertical ou horizontal." },
+        "tipo_transacao": { "tipo": "texto", "descricao": "venda ou locacao." },
+        "status": { "tipo": "texto", "descricao": "ativo (padrão), inativo ou todos." },
+        "portal": { "tipo": "texto", "descricao": "Nome do portal." },
+        "situacao_regularizacao": { "tipo": "texto" },
+        "fonte_id": { "tipo": "texto", "descricao": "Id da fonte, ou vários separados por vírgula." },
+        "quartos_min": { "tipo": "decimal" },
+        "quartos_max": { "tipo": "decimal" },
+        "preco_min": { "tipo": "decimal", "descricao": "Preço pedido em reais." },
+        "preco_max": { "tipo": "decimal" },
+        "area_min": { "tipo": "decimal", "descricao": "Área em m²." },
+        "area_max": { "tipo": "decimal" },
+        "bbox": { "tipo": "texto", "descricao": "oeste,sul,leste,norte em graus." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no título, endereço e bairro." }
+      }
+    },
+    "lancamentos_mapa": {
+      "rota": "GET /lancamentos/mapa",
+      "classe": "coberta_por",
+      "ferramenta": "lancamentos_listar",
+      "motivo": "Os lançamentos com coordenada utilizável, em forma de pontos; a lista aceita o filtro espacial."
+    },
+    "ancoras_mapa": {
+      "rota": "GET /ancoras/mapa",
+      "classe": "coberta_por",
+      "ferramenta": "ancoras_listar",
+      "motivo": "As mesmas âncoras, em forma de pontos para o mapa."
+    },
+    "celulas_catalogo": {
+      "rota": "GET /celulas/catalogo",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Alimenta o seletor de métrica e ano da camada de grade do mapa."
+    },
+    "celulas_mapa": {
+      "rota": "GET /celulas/mapa",
+      "classe": "auxiliar_de_tela",
+      "motivo": "GeoJSON de até 30 mil células com a classe de cor de cada uma, feito para a camada do mapa."
+    },
+    "anuncios_listar": {
+      "rota": "GET /anuncios",
+      "descricao": "Lista anúncios imobiliários, os observados há menos tempo primeiro, com filtros de localidade, tipo, preço e área. Só consulta. Sem status, traz só os ativos. O filtro por atributo (atr_<codigo>) da API não está disponível por esta ferramenta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "localidade": { "tipo": "texto", "descricao": "Id da localidade, código (RA_01) ou código legado." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
+        "tipo_imovel": { "tipo": "texto", "descricao": "apartamento, casa, casa_condominio, kitnet, predio, terreno ou nao_classificado; vários separados por vírgula." },
+        "orientacao": { "tipo": "texto", "descricao": "vertical ou horizontal." },
+        "tipo_transacao": { "tipo": "texto", "descricao": "venda ou locacao." },
+        "status": { "tipo": "texto", "descricao": "ativo (padrão), inativo ou todos." },
+        "portal": { "tipo": "texto", "descricao": "Nome do portal." },
+        "situacao_regularizacao": { "tipo": "texto" },
+        "fonte_id": { "tipo": "texto", "descricao": "Id da fonte, ou vários separados por vírgula." },
+        "quartos_min": { "tipo": "decimal" },
+        "quartos_max": { "tipo": "decimal" },
+        "preco_min": { "tipo": "decimal", "descricao": "Preço pedido em reais." },
+        "preco_max": { "tipo": "decimal" },
+        "area_min": { "tipo": "decimal", "descricao": "Área em m²." },
+        "area_max": { "tipo": "decimal" },
+        "bbox": { "tipo": "texto", "descricao": "oeste,sul,leste,norte em graus." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no título, endereço e bairro." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "ordenar": { "tipo": "texto", "descricao": "Nome da coluna de ordenação." },
+        "ordem": { "tipo": "texto", "descricao": "asc ou desc." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "anuncios_ler": {
+      "rota": "GET /anuncios/:id",
+      "descricao": "Lê um anúncio imobiliário pelo id, inclusive o que está na lixeira, com os derivados. Só consulta. Recusa id que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "anuncios_historico": {
+      "rota": "GET /anuncios/:id/historico",
+      "categoria": "cadastro",
+      "descricao": "Lista as alterações de um anúncio imobiliário (quem, quando, valor anterior e novo), as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "anuncios_criar": {
+      "rota": "POST /anuncios",
+      "descricao": "Cria um anúncio imobiliário. Exige o papel curador ou o admin da app (403). Sem coordenada, usa o ponto de referência da localidade. Recusa campo obrigatório ausente, URL que não é http/https, localidade ou fonte inexistente (422) e anúncio repetido (409).",
+      "campos": {
+        "fonte_id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Id da fonte (portal), de fontes_listar." },
+        "tipo_transacao": { "tipo": "texto", "obrigatorio": true, "descricao": "venda, locacao." },
+        "titulo": { "tipo": "texto", "obrigatorio": true },
+        "url_fonte": { "tipo": "texto", "obrigatorio": true },
+        "id_externo": { "tipo": "texto", "anulavel": true },
+        "codigo_portal": { "tipo": "texto", "anulavel": true },
+        "status": { "tipo": "texto", "anulavel": true, "descricao": "ativo, inativo." },
+        "localidade_id": { "tipo": "inteiro", "obrigatorio": true },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "localidade_texto": { "tipo": "texto", "anulavel": true },
+        "latitude": { "tipo": "decimal", "anulavel": true },
+        "longitude": { "tipo": "decimal", "anulavel": true },
+        "precisao_coordenada": { "tipo": "texto", "anulavel": true, "descricao": "exata_fonte, centroide_localidade_jitter_deterministico, centroide_localidade_jitter, centroide_ra_jitter_deterministico, manual, geocode_externo_quadra, geocode_externo_rua, geocode_externo_conjunto, geocode_externo_condominio." },
+        "confianca": { "tipo": "texto", "anulavel": true },
+        "tipo_imovel": { "tipo": "texto", "obrigatorio": true, "descricao": "apartamento, casa, casa_condominio, kitnet, predio, terreno, nao_classificado." },
+        "preco_pedido_brl": { "tipo": "decimal", "anulavel": true },
+        "area_m2": { "tipo": "decimal", "anulavel": true },
+        "base_area": { "tipo": "texto", "anulavel": true },
+        "preco_m2_informado_brl": { "tipo": "decimal", "anulavel": true },
+        "quartos": { "tipo": "inteiro", "anulavel": true },
+        "suites": { "tipo": "inteiro", "anulavel": true },
+        "vagas": { "tipo": "inteiro", "anulavel": true },
+        "condominio_brl": { "tipo": "decimal", "anulavel": true },
+        "iptu_brl": { "tipo": "decimal", "anulavel": true },
+        "qualidade": { "tipo": "texto", "anulavel": true },
+        "situacao_regularizacao": { "tipo": "texto", "anulavel": true },
+        "observado_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "visto_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "caracteristicas": { "tipo": "livre", "descricao": "Objeto JSON de características do imóvel." },
+        "dias_publicado": { "tipo": "inteiro", "anulavel": true }
+      }
+    },
+    "anuncios_editar": {
+      "rota": "PATCH /anuncios/:id",
+      "descricao": "Edita um anúncio imobiliário; o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404) e versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "fonte_id": { "tipo": "inteiro", "descricao": "Id da fonte (portal), de fontes_listar." },
+        "tipo_transacao": { "tipo": "texto", "descricao": "venda, locacao." },
+        "titulo": { "tipo": "texto" },
+        "url_fonte": { "tipo": "texto" },
+        "id_externo": { "tipo": "texto", "anulavel": true },
+        "codigo_portal": { "tipo": "texto", "anulavel": true },
+        "status": { "tipo": "texto", "descricao": "ativo, inativo." },
+        "localidade_id": { "tipo": "inteiro" },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "localidade_texto": { "tipo": "texto" },
+        "latitude": { "tipo": "decimal" },
+        "longitude": { "tipo": "decimal" },
+        "precisao_coordenada": { "tipo": "texto", "descricao": "exata_fonte, centroide_localidade_jitter_deterministico, centroide_localidade_jitter, centroide_ra_jitter_deterministico, manual, geocode_externo_quadra, geocode_externo_rua, geocode_externo_conjunto, geocode_externo_condominio." },
+        "confianca": { "tipo": "texto" },
+        "tipo_imovel": { "tipo": "texto", "descricao": "apartamento, casa, casa_condominio, kitnet, predio, terreno, nao_classificado." },
+        "preco_pedido_brl": { "tipo": "decimal", "anulavel": true },
+        "area_m2": { "tipo": "decimal", "anulavel": true },
+        "base_area": { "tipo": "texto", "anulavel": true },
+        "preco_m2_informado_brl": { "tipo": "decimal", "anulavel": true },
+        "quartos": { "tipo": "inteiro", "anulavel": true },
+        "suites": { "tipo": "inteiro", "anulavel": true },
+        "vagas": { "tipo": "inteiro", "anulavel": true },
+        "condominio_brl": { "tipo": "decimal", "anulavel": true },
+        "iptu_brl": { "tipo": "decimal", "anulavel": true },
+        "qualidade": { "tipo": "texto" },
+        "situacao_regularizacao": { "tipo": "texto", "anulavel": true },
+        "observado_em": { "tipo": "texto", "descricao": "Data AAAA-MM-DD." },
+        "visto_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "caracteristicas": { "tipo": "livre", "descricao": "Objeto JSON de características do imóvel." },
+        "dias_publicado": { "tipo": "inteiro", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "anuncios_remover": {
+      "rota": "PATCH /anuncios/:id/remover",
+      "categoria": "cadastro",
+      "descricao": "Manda um anúncio imobiliário para a lixeira; anuncios_restaurar desfaz. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "anuncios_restaurar": {
+      "rota": "PATCH /anuncios/:id/restaurar",
+      "categoria": "cadastro",
+      "descricao": "Tira um anúncio imobiliário da lixeira. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "lancamentos_listar": {
+      "rota": "GET /lancamentos",
+      "descricao": "Lista lançamentos imobiliários, por nome, com filtros de localidade, estágio de vendas e segmento. Só consulta. O filtro por atributo (atr_<codigo>) da API não está disponível por esta ferramenta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "localidade": { "tipo": "texto", "descricao": "Id da localidade, código (RA_01) ou código legado." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
+        "estagio_vendas": { "tipo": "texto", "descricao": "em_construcao, em_lancamento, oferta ou encerrado." },
+        "orientacao": { "tipo": "texto", "descricao": "vertical ou horizontal." },
+        "segmento": { "tipo": "texto" },
+        "espacial": { "tipo": "texto", "descricao": "\"sim\" traz só os com coordenada utilizável." },
+        "bbox": { "tipo": "texto", "descricao": "oeste,sul,leste,norte em graus." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no nome, incorporadora e bairro." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "ordenar": { "tipo": "texto", "descricao": "Nome da coluna de ordenação." },
+        "ordem": { "tipo": "texto", "descricao": "asc ou desc." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "lancamentos_ler": {
+      "rota": "GET /lancamentos/:id",
+      "descricao": "Lê um lançamento pelo id, inclusive o que está na lixeira, com os derivados. Só consulta. Recusa id que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "lancamentos_historico": {
+      "rota": "GET /lancamentos/:id/historico",
+      "categoria": "cadastro",
+      "descricao": "Lista as alterações de um lançamento (quem, quando, valor anterior e novo), as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "lancamentos_criar": {
+      "rota": "POST /lancamentos",
+      "categoria": "cadastro",
+      "descricao": "Cria um lançamento. Exige o papel curador ou o admin da app (403). Recusa nome ou bairro ausente, fração fora de 0 a 1, URL inválida e localidade inexistente (422).",
+      "campos": {
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "incorporadora": { "tipo": "texto", "anulavel": true },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "latitude": { "tipo": "decimal", "anulavel": true },
+        "longitude": { "tipo": "decimal", "anulavel": true },
+        "precisao_coordenada": { "tipo": "texto", "anulavel": true, "descricao": "exata_fonte, centroide_localidade_jitter_deterministico, centroide_localidade_jitter, centroide_ra_jitter_deterministico, manual." },
+        "status_coordenada": { "tipo": "texto", "anulavel": true },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "bairro_texto": { "tipo": "texto", "obrigatorio": true },
+        "produto": { "tipo": "texto", "anulavel": true },
+        "segmento": { "tipo": "texto", "anulavel": true },
+        "status": { "tipo": "texto", "anulavel": true },
+        "estagio_vendas": { "tipo": "texto", "anulavel": true, "descricao": "em_construcao, em_lancamento, oferta, encerrado." },
+        "unidades_total": { "tipo": "inteiro", "anulavel": true },
+        "area_min_m2": { "tipo": "decimal", "anulavel": true },
+        "area_max_m2": { "tipo": "decimal", "anulavel": true },
+        "preco_atual_brl": { "tipo": "decimal", "anulavel": true },
+        "preco_m2_atual_brl": { "tipo": "decimal", "anulavel": true },
+        "url_fonte": { "tipo": "texto", "anulavel": true },
+        "confianca": { "tipo": "texto", "anulavel": true },
+        "qualidade": { "tipo": "texto", "anulavel": true },
+        "verificado_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "obra_frac": { "tipo": "decimal", "anulavel": true, "descricao": "Fração da obra, de 0 a 1 (0,4 = 40%)." },
+        "mix_unidades": { "tipo": "texto", "anulavel": true },
+        "entrega_prevista": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "orientacao": { "tipo": "texto", "anulavel": true, "descricao": "vertical, horizontal." },
+        "situacao_regularizacao": { "tipo": "texto", "anulavel": true },
+        "unidades_estoque": { "tipo": "inteiro", "anulavel": true },
+        "unidades_prontas_estoque": { "tipo": "inteiro", "anulavel": true }
+      }
+    },
+    "lancamentos_editar": {
+      "rota": "PATCH /lancamentos/:id",
+      "categoria": "cadastro",
+      "descricao": "Edita um lançamento; o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404) e versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "nome": { "tipo": "texto" },
+        "incorporadora": { "tipo": "texto", "anulavel": true },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "latitude": { "tipo": "decimal", "anulavel": true },
+        "longitude": { "tipo": "decimal", "anulavel": true },
+        "precisao_coordenada": { "tipo": "texto", "anulavel": true, "descricao": "exata_fonte, centroide_localidade_jitter_deterministico, centroide_localidade_jitter, centroide_ra_jitter_deterministico, manual." },
+        "status_coordenada": { "tipo": "texto", "anulavel": true },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "bairro_texto": { "tipo": "texto" },
+        "produto": { "tipo": "texto", "anulavel": true },
+        "segmento": { "tipo": "texto", "anulavel": true },
+        "status": { "tipo": "texto", "anulavel": true },
+        "estagio_vendas": { "tipo": "texto", "anulavel": true, "descricao": "em_construcao, em_lancamento, oferta, encerrado." },
+        "unidades_total": { "tipo": "inteiro", "anulavel": true },
+        "area_min_m2": { "tipo": "decimal", "anulavel": true },
+        "area_max_m2": { "tipo": "decimal", "anulavel": true },
+        "preco_atual_brl": { "tipo": "decimal", "anulavel": true },
+        "preco_m2_atual_brl": { "tipo": "decimal", "anulavel": true },
+        "url_fonte": { "tipo": "texto", "anulavel": true },
+        "confianca": { "tipo": "texto" },
+        "qualidade": { "tipo": "texto", "anulavel": true },
+        "verificado_em": { "tipo": "texto", "descricao": "Data AAAA-MM-DD." },
+        "obra_frac": { "tipo": "decimal", "anulavel": true, "descricao": "Fração da obra, de 0 a 1 (0,4 = 40%)." },
+        "mix_unidades": { "tipo": "texto", "anulavel": true },
+        "entrega_prevista": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "orientacao": { "tipo": "texto", "anulavel": true, "descricao": "vertical, horizontal." },
+        "situacao_regularizacao": { "tipo": "texto", "anulavel": true },
+        "unidades_estoque": { "tipo": "inteiro", "anulavel": true },
+        "unidades_prontas_estoque": { "tipo": "inteiro", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "lancamentos_remover": {
+      "rota": "PATCH /lancamentos/:id/remover",
+      "categoria": "cadastro",
+      "descricao": "Manda um lançamento para a lixeira; lancamentos_restaurar desfaz. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "lancamentos_restaurar": {
+      "rota": "PATCH /lancamentos/:id/restaurar",
+      "categoria": "cadastro",
+      "descricao": "Tira um lançamento da lixeira. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "ancoras_listar": {
+      "rota": "GET /ancoras",
+      "descricao": "Lista âncoras (escolas, shoppings, hospitais, mobilidade), por nome, com filtros de categoria e localidade. Só consulta. O filtro por atributo (atr_<codigo>) da API não está disponível por esta ferramenta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "categoria": { "tipo": "texto", "descricao": "Uma ou várias, separadas por vírgula." },
+        "grupo": { "tipo": "texto", "descricao": "infraestrutura ou comercio_servico." },
+        "segmento": { "tipo": "texto" },
+        "status": { "tipo": "texto", "descricao": "ativa, inativa ou prevista." },
+        "localidade": { "tipo": "texto", "descricao": "Id da localidade, código (RA_01) ou código legado." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
+        "bbox": { "tipo": "texto", "descricao": "oeste,sul,leste,norte em graus." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no nome, operador e marca." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "ordenar": { "tipo": "texto", "descricao": "Nome da coluna de ordenação." },
+        "ordem": { "tipo": "texto", "descricao": "asc ou desc." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "ancoras_ler": {
+      "rota": "GET /ancoras/:id",
+      "descricao": "Lê uma âncora (equipamento que atrai demanda) pelo id, inclusive o que está na lixeira, com os derivados. Só consulta. Recusa id que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "ancoras_historico": {
+      "rota": "GET /ancoras/:id/historico",
+      "categoria": "cadastro",
+      "descricao": "Lista as alterações de uma âncora (equipamento que atrai demanda) (quem, quando, valor anterior e novo), as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "ancoras_criar": {
+      "rota": "POST /ancoras",
+      "categoria": "cadastro",
+      "descricao": "Cria uma âncora (equipamento que atrai demanda). Exige o papel curador ou o admin da app (403). Recusa campo obrigatório ausente, coordenada fora da faixa, URL inválida e localidade inexistente (422).",
+      "campos": {
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "categoria": { "tipo": "texto", "obrigatorio": true, "descricao": "escola, mobilidade, parque_equipamento_publico, saude, shopping_center, supermercado_atacarejo, universidade." },
+        "subcategoria": { "tipo": "texto", "obrigatorio": true },
+        "grupo": { "tipo": "texto", "anulavel": true, "descricao": "infraestrutura, comercio_servico." },
+        "segmento": { "tipo": "texto", "anulavel": true },
+        "operador": { "tipo": "texto", "obrigatorio": true },
+        "marca": { "tipo": "texto", "anulavel": true },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "latitude": { "tipo": "decimal", "obrigatorio": true },
+        "longitude": { "tipo": "decimal", "obrigatorio": true },
+        "precisao_coordenada": { "tipo": "texto", "anulavel": true },
+        "confianca": { "tipo": "texto", "anulavel": true },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "bairro_texto": { "tipo": "texto", "anulavel": true },
+        "url_fonte": { "tipo": "texto", "obrigatorio": true },
+        "url_fonte_coordenada": { "tipo": "texto", "anulavel": true },
+        "verificado_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD." },
+        "status": { "tipo": "texto", "anulavel": true, "descricao": "ativa, inativa, prevista." },
+        "escala_capacidade": { "tipo": "texto", "anulavel": true },
+        "area_ocupada_m2": { "tipo": "decimal", "anulavel": true }
+      }
+    },
+    "ancoras_editar": {
+      "rota": "PATCH /ancoras/:id",
+      "categoria": "cadastro",
+      "descricao": "Edita uma âncora (equipamento que atrai demanda); o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404) e versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "nome": { "tipo": "texto" },
+        "categoria": { "tipo": "texto", "descricao": "escola, mobilidade, parque_equipamento_publico, saude, shopping_center, supermercado_atacarejo, universidade." },
+        "subcategoria": { "tipo": "texto" },
+        "grupo": { "tipo": "texto", "descricao": "infraestrutura, comercio_servico." },
+        "segmento": { "tipo": "texto", "anulavel": true },
+        "operador": { "tipo": "texto" },
+        "marca": { "tipo": "texto", "anulavel": true },
+        "endereco": { "tipo": "texto", "anulavel": true },
+        "latitude": { "tipo": "decimal" },
+        "longitude": { "tipo": "decimal" },
+        "precisao_coordenada": { "tipo": "texto" },
+        "confianca": { "tipo": "texto" },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "bairro_texto": { "tipo": "texto", "anulavel": true },
+        "url_fonte": { "tipo": "texto" },
+        "url_fonte_coordenada": { "tipo": "texto" },
+        "verificado_em": { "tipo": "texto", "descricao": "Data AAAA-MM-DD." },
+        "status": { "tipo": "texto", "descricao": "ativa, inativa, prevista." },
+        "escala_capacidade": { "tipo": "texto", "anulavel": true },
+        "area_ocupada_m2": { "tipo": "decimal", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "ancoras_remover": {
+      "rota": "PATCH /ancoras/:id/remover",
+      "categoria": "cadastro",
+      "descricao": "Manda uma âncora (equipamento que atrai demanda) para a lixeira; ancoras_restaurar desfaz. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "ancoras_restaurar": {
+      "rota": "PATCH /ancoras/:id/restaurar",
+      "categoria": "cadastro",
+      "descricao": "Tira uma âncora (equipamento que atrai demanda) da lixeira. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "fontes_listar": {
+      "rota": "GET /fontes",
+      "categoria": "operacao",
+      "descricao": "Lista as fontes (portais) de onde vêm os anúncios, por nome. Só consulta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "ativa": { "tipo": "booleano", "descricao": "Só as de coleta ativa, ou só as paradas." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no nome e identificador." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "ordenar": { "tipo": "texto", "descricao": "Nome da coluna de ordenação." },
+        "ordem": { "tipo": "texto", "descricao": "asc ou desc." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "fontes_ler": {
+      "rota": "GET /fontes/:id",
+      "categoria": "operacao",
+      "descricao": "Lê uma fonte de anúncios (portal) pelo id, inclusive o que está na lixeira, com os derivados. Só consulta. Recusa id que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "fontes_historico": {
+      "rota": "GET /fontes/:id/historico",
+      "categoria": "operacao",
+      "descricao": "Lista as alterações de uma fonte de anúncios (portal) (quem, quando, valor anterior e novo), as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." }
+      }
+    },
+    "fontes_criar": {
+      "rota": "POST /fontes",
+      "categoria": "operacao",
+      "descricao": "Cria uma fonte de anúncios (portal). Exige o papel operador ou o admin da app (403). Recusa nome ou URL ausente (422) e URL ou cabeçalho não permitido (422 FONTE_CONFIG_INVALIDA).",
+      "campos": {
+        "slug": { "tipo": "texto", "anulavel": true, "descricao": "Identificador; sem o campo, é derivado do nome." },
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "tipo": { "tipo": "texto", "anulavel": true, "descricao": "portal, agregador, manual." },
+        "ativa": { "tipo": "booleano", "anulavel": true },
+        "frequencia": { "tipo": "texto", "anulavel": true, "descricao": "diaria, semanal, manual." },
+        "url_base": { "tipo": "texto", "obrigatorio": true },
+        "parser": { "tipo": "texto", "anulavel": true, "descricao": "generico_html, generico_json, quintoandar, dfimoveis, wimoveis, imovelweb, vivareal." },
+        "config_parser": { "tipo": "livre", "descricao": "Objeto JSON com a configuração do parser; null apaga." },
+        "cabecalhos": { "tipo": "livre", "descricao": "Objeto { nome: valor } só com Accept, Accept-Language ou Referer; null apaga." },
+        "notas": { "tipo": "texto", "anulavel": true }
+      }
+    },
+    "fontes_editar": {
+      "rota": "PATCH /fontes/:id",
+      "categoria": "operacao",
+      "descricao": "Edita uma fonte de anúncios (portal); o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel operador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404) e versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "nome": { "tipo": "texto" },
+        "tipo": { "tipo": "texto", "descricao": "portal, agregador, manual." },
+        "ativa": { "tipo": "booleano" },
+        "frequencia": { "tipo": "texto", "descricao": "diaria, semanal, manual." },
+        "url_base": { "tipo": "texto" },
+        "parser": { "tipo": "texto", "descricao": "generico_html, generico_json, quintoandar, dfimoveis, wimoveis, imovelweb, vivareal." },
+        "config_parser": { "tipo": "livre", "descricao": "Objeto JSON com a configuração do parser; null apaga." },
+        "cabecalhos": { "tipo": "livre", "descricao": "Objeto { nome: valor } só com Accept, Accept-Language ou Referer; null apaga." },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "fontes_remover": {
+      "rota": "PATCH /fontes/:id/remover",
+      "categoria": "operacao",
+      "descricao": "Manda uma fonte de anúncios (portal) para a lixeira; fontes_restaurar desfaz. Exige o papel operador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "fontes_restaurar": {
+      "rota": "PATCH /fontes/:id/restaurar",
+      "categoria": "operacao",
+      "descricao": "Tira uma fonte de anúncios (portal) da lixeira. Exige o papel operador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "anuncios_eventos": {
+      "rota": "GET /anuncios/:id/eventos",
+      "classe": "coberta_por",
+      "ferramenta": "dados_listar",
+      "motivo": "Os mesmos eventos, pela API de dados (tabela anuncio_eventos, filtro anuncio_id)."
+    },
+    "lancamentos_eventos": {
+      "rota": "GET /lancamentos/:id/eventos",
+      "classe": "coberta_por",
+      "ferramenta": "dados_listar",
+      "motivo": "Os mesmos eventos, pela API de dados (tabela lancamento_eventos, filtro lancamento_id)."
+    },
+    "atributos_listar": {
+      "rota": "GET /atributos",
+      "categoria": "cadastro",
+      "descricao": "Lista o catálogo de atributos que a equipe criou para anúncios, lançamentos, âncoras, contornos e áreas, por nome, sem paginar. Só consulta.",
+      "campos": {
+        "aplica_a": { "tipo": "texto", "descricao": "anuncio, lancamento, ancora, contorno ou area_estudo." },
+        "ativo": { "tipo": "booleano" },
+        "grupo": { "tipo": "texto" },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." }
+      }
+    },
+    "atributos_ler": {
+      "rota": "GET /atributos/:id",
+      "categoria": "cadastro",
+      "descricao": "Lê a definição de um atributo e quantos valores já foram gravados nele. Só consulta. Recusa id que não existe (404).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." }
+      }
+    },
+    "atributos_historico": {
+      "rota": "GET /atributos/:id/historico",
+      "categoria": "cadastro",
+      "descricao": "Lista as alterações da definição de um atributo, as 100 mais recentes. Só consulta.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." }
+      }
+    },
+    "atributos_criar": {
+      "rota": "POST /atributos",
+      "categoria": "cadastro",
+      "descricao": "Cria um atributo no catálogo. Exige o papel curador ou o admin da app (403). Recusa definição inválida ou teto de atributos ativos (422) e código repetido (409).",
+      "campos": {
+        "codigo": { "tipo": "texto", "obrigatorio": true, "descricao": "snake_case, até 60 caracteres. Não muda depois de ter valor." },
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "tipo_valor": { "tipo": "texto", "obrigatorio": true, "descricao": "numero, texto, data, booleano ou opcao. Não muda depois de ter valor." },
+        "aplica_a": { "tipo": "lista", "item": { "tipo": "texto" }, "descricao": "Onde o atributo vale: anuncio, lancamento, ancora, contorno ou area_estudo, entre outros tipos.", "obrigatorio": true },
+        "unidade": { "tipo": "texto", "anulavel": true, "descricao": "Obrigatória em numero: m2, brl, brl_m2, frac, un, m, km, ha, anos ou dias." },
+        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Opção não sai da lista: marque ativo false." },
+        "grupo": { "tipo": "texto", "anulavel": true, "descricao": "Grupo na ficha." },
+        "descricao": { "tipo": "texto", "anulavel": true, "descricao": "O que medir e como." },
+        "ativo": { "tipo": "booleano", "anulavel": true }
+      }
+    },
+    "atributos_editar": {
+      "rota": "PATCH /atributos/:id",
+      "categoria": "cadastro",
+      "descricao": "Edita a definição de um atributo; o valor anterior fica no histórico. Envie o que muda, mais a versao. Exige o papel curador ou o admin (403). Recusa mudar código ou tipo com valor gravado (409), retirar opção (422) e versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." },
+        "codigo": { "tipo": "texto", "descricao": "snake_case, até 60 caracteres. Não muda depois de ter valor." },
+        "nome": { "tipo": "texto" },
+        "tipo_valor": { "tipo": "texto", "descricao": "numero, texto, data, booleano ou opcao. Não muda depois de ter valor." },
+        "aplica_a": { "tipo": "lista", "item": { "tipo": "texto" }, "descricao": "Onde o atributo vale: anuncio, lancamento, ancora, contorno ou area_estudo, entre outros tipos." },
+        "unidade": { "tipo": "texto", "anulavel": true, "descricao": "Obrigatória em numero: m2, brl, brl_m2, frac, un, m, km, ha, anos ou dias." },
+        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Opção não sai da lista: marque ativo false." },
+        "grupo": { "tipo": "texto", "anulavel": true, "descricao": "Grupo na ficha." },
+        "descricao": { "tipo": "texto", "anulavel": true, "descricao": "O que medir e como." },
+        "ativo": { "tipo": "booleano", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "atributos_remover": {
+      "rota": "PATCH /atributos/:id/remover",
+      "categoria": "cadastro",
+      "descricao": "Manda para a lixeira um atributo sem nenhum valor gravado; atributos_restaurar desfaz. Exige o papel curador ou o admin (403). Recusa atributo em uso (409): inative-o.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "atributos_restaurar": {
+      "rota": "PATCH /atributos/:id/restaurar",
+      "categoria": "cadastro",
+      "descricao": "Tira um atributo da lixeira. Exige o papel curador ou o admin da app (403).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "atributos_distribuicao": {
+      "rota": "GET /atributos/:id/distribuicao",
+      "categoria": "cadastro",
+      "descricao": "Resume os valores de um atributo numérico: n, mínimo, máximo, mediana e quartis, suprimidos com amostra pequena. Só consulta. Valores de área própria ficam fora para quem não é estrategico, curador, o responsável ou o admin. Recusa atributo que não é número (422).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do atributo." },
+        "objeto_tipo": { "tipo": "texto", "descricao": "anuncio, lancamento, ancora, contorno ou area_estudo. Sem o campo, soma todos." }
+      }
+    },
+    "atributos_objeto_ler": {
+      "rota": "GET /objetos/:tipo/:id/atributos",
+      "descricao": "Lê os atributos de um anúncio, lançamento, âncora, contorno ou área, por grupo, com valor, fonte, data e a versão de cada um. Só consulta. Área de estudo própria responde 404 a quem não é estrategico, curador, o responsável ou o admin.",
+      "campos": {
+        "tipo": { "tipo": "texto", "obrigatorio": true, "descricao": "anuncio, lancamento, ancora, contorno ou area_estudo." },
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do objeto." }
+      }
+    },
+    "atributos_objeto_gravar": {
+      "rota": "PUT /objetos/:tipo/:id/atributos",
+      "descricao": "Grava valores de atributo num objeto, em lote: tudo ou nada. Valor null apaga; fonte e data anteriores não são guardadas. Exige o papel curador ou o admin (403); em área de estudo, quem pode editar a área. Área de estudo própria responde 404 a quem não é estrategico, curador, o responsável ou o admin. Recusa valor inválido (422) e versão desatualizada (409).",
+      "destrutiva": true,
+      "campos": {
+        "tipo": { "tipo": "texto", "obrigatorio": true, "descricao": "anuncio, lancamento, ancora, contorno ou area_estudo." },
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do objeto." },
+        "valores": { "tipo": "lista", "obrigatorio": true, "item": { "tipo": "objeto", "campos": { "atributo_id": { "tipo": "inteiro", "obrigatorio": true }, "valor": { "tipo": "livre", "descricao": "Número, texto, data AAAA-MM-DD, sim/não ou o valor da opção, conforme o atributo; null apaga." }, "versao": { "tipo": "inteiro", "anulavel": true, "descricao": "A versão lida do valor atual; null quando ainda não há valor." }, "fonte": { "tipo": "texto", "anulavel": true, "descricao": "Documento ou URL." }, "observado_em": { "tipo": "texto", "anulavel": true, "descricao": "Data AAAA-MM-DD a que o valor se refere." } }}, "descricao": "Um item por atributo a gravar." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "vinculos_listar": {
+      "rota": "GET /vinculos-nucleo",
+      "categoria": "cadastro",
+      "descricao": "Lista os vínculos entre objetos da app (área, contorno, lançamento) e registros do cadastro imobiliário (imóvel, parcelamento, matrícula, incorporação). Só consulta; leia o registro ligado com imobiliario_ler. Vínculos de área de estudo própria não aparecem para quem não é estrategico, curador, o responsável ou o admin. Filtrar por uma dessas áreas responde 404.",
+      "campos": {
+        "objeto_tipo": { "tipo": "texto", "descricao": "area_estudo, contorno ou lancamento." },
+        "objeto_id": { "tipo": "inteiro" },
+        "entidade": { "tipo": "texto", "descricao": "imoveis, parcelamentos, matriculas ou incorporacoes." },
+        "nucleo_subtipo": { "tipo": "texto", "descricao": "lote, gleba ou unidade, quando a entidade é imoveis." },
+        "nucleo_id": { "tipo": "inteiro", "descricao": "Id no cadastro imobiliário." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "vinculos_mapa": {
+      "rota": "GET /vinculos-nucleo/mapa",
+      "classe": "coberta_por",
+      "ferramenta": "vinculos_listar",
+      "motivo": "Os mesmos vínculos, desenhados pela geometria dos objetos para a camada do mapa."
+    },
+    "vinculos_historico": {
+      "rota": "GET /vinculos-nucleo/:id/historico",
+      "categoria": "cadastro",
+      "descricao": "Lista as alterações de um vínculo com o cadastro imobiliário. Só consulta. Vínculo de área própria responde 404 a quem não a lê.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do vínculo." }
+      }
+    },
+    "vinculos_criar": {
+      "rota": "POST /vinculos-nucleo",
+      "categoria": "cadastro",
+      "descricao": "Liga um objeto da app a um registro vivo do cadastro imobiliário, sem copiar dado. Combinações: area_estudo com imoveis, parcelamentos ou matriculas; contorno com imoveis ou parcelamentos; lancamento com incorporacoes. Exige o papel curador ou o admin (403). Recusa combinação ou registro inexistente (422), vínculo repetido (409) e módulo ausente (503). Vínculo ou objeto de área própria responde 404 a quem não é estrategico, curador, o responsável ou o admin.",
+      "campos": {
+        "objeto_tipo": { "tipo": "texto", "obrigatorio": true, "descricao": "area_estudo, contorno ou lancamento." },
+        "objeto_id": { "tipo": "inteiro", "obrigatorio": true },
+        "entidade": { "tipo": "texto", "obrigatorio": true, "descricao": "imoveis, parcelamentos, matriculas ou incorporacoes." },
+        "nucleo_id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Id no cadastro imobiliário (imobiliario_listar)." },
+        "nucleo_subtipo": { "tipo": "texto", "anulavel": true, "descricao": "lote, gleba ou unidade: obrigatório só quando a entidade é imoveis." },
+        "notas": { "tipo": "texto", "anulavel": true, "descricao": "Por que o vínculo existe." }
+      }
+    },
+    "vinculos_editar": {
+      "rota": "PATCH /vinculos-nucleo/:id",
+      "categoria": "cadastro",
+      "descricao": "Edita a nota de um vínculo; o texto anterior fica no histórico. Exige o papel curador ou o admin da app (403). Recusa versão desatualizada (409). Vínculo ou objeto de área própria responde 404 a quem não é estrategico, curador, o responsável ou o admin.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do vínculo." },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "vinculos_remover": {
+      "rota": "PATCH /vinculos-nucleo/:id/remover",
+      "categoria": "cadastro",
+      "descricao": "Manda um vínculo para a lixeira; vinculos_restaurar desfaz. O registro do núcleo não muda. Exige o papel curador ou o admin (403). Vínculo ou objeto de área própria responde 404 a quem não é estrategico, curador, o responsável ou o admin.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do vínculo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "vinculos_restaurar": {
+      "rota": "PATCH /vinculos-nucleo/:id/restaurar",
+      "categoria": "cadastro",
+      "descricao": "Tira um vínculo da lixeira. Exige o papel curador ou o admin da app (403). Vínculo ou objeto de área própria responde 404 a quem não é estrategico, curador, o responsável ou o admin.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do vínculo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
     "imobiliario_listar": {
       "rota": "GET /imobiliario/:colecao",
-      "categoria": "imobiliario",
+      "categoria": "cadastro",
       "descricao": "Lista registros vivos de uma coleção do cadastro imobiliário da instância, uma página por vez, com busca por texto e filtro por id. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Objeto ou lista aninhada (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Recusa coleção ou filtro fora dos aceitos (400), leitura da entidade não liberada pelo admin (403) e módulo imobiliário ausente (503).",
       "campos": {
         "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
@@ -114,12 +1117,276 @@
     },
     "imobiliario_ler": {
       "rota": "GET /imobiliario/:colecao/:id",
-      "categoria": "imobiliario",
+      "categoria": "cadastro",
       "descricao": "Lê um registro do cadastro imobiliário da instância pelo id, por exemplo o lote ou a matrícula de um vínculo. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Objeto ou lista aninhada (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Recusa coleção fora das aceitas (400), leitura não liberada pelo admin (403), registro que não existe ou foi removido (404) e módulo imobiliário ausente (503).",
       "campos": {
         "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
         "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro na coleção." }
       }
+    },
+    "estudos_listar": {
+      "rota": "GET /estudos",
+      "descricao": "Lista as áreas de estudo, as alteradas há menos tempo primeiro. Só consulta. Área própria some da lista e do total para quem não é estrategico, curador, o responsável ou o admin; o CSV não a traz para ninguém. O filtro por atributo (atr_<codigo>) da API não está disponível por esta ferramenta.",
+      "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
+      "campos": {
+        "tipo": { "tipo": "texto", "descricao": "propria, prospeccao ou referencia; vários separados por vírgula." },
+        "estagio": { "tipo": "texto", "descricao": "sinal, hipotese, oportunidade, iniciativa, projeto, negocio_ativo ou encerrada; vários por vírgula." },
+        "responsavel": { "tipo": "texto", "descricao": "\"eu\" ou o id do usuário." },
+        "q": { "tipo": "texto", "descricao": "Texto procurado no nome e nas notas." },
+        "removidos": { "tipo": "texto", "descricao": "\"incluir\" traz também os da lixeira; \"apenas\", só os da lixeira." },
+        "formato": { "tipo": "texto", "descricao": "\"csv\" devolve a exportação inteira como arquivo, sem paginar, com o mesmo filtro. Sem o campo, a resposta é a lista em JSON." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 100. Padrão 20." }
+      }
+    },
+    "estudos_ler": {
+      "rota": "GET /estudos/:id",
+      "descricao": "Lê uma área de estudo, com a geometria e se quem chama pode editá-la. Só consulta. Quem não pode vê-la recebe 404. Área própria é sigilosa: só estrategico, curador, o responsável ou o admin a veem.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número da área." }
+      }
+    },
+    "estudos_historico": {
+      "rota": "GET /estudos/:id/historico",
+      "categoria": "estudos",
+      "descricao": "Lista as alterações de uma área, com os motivos das decisões de estágio. Só consulta. Área própria é sigilosa: só estrategico, curador, o responsável ou o admin a veem.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número da área." }
+      }
+    },
+    "estudos_criar": {
+      "rota": "POST /estudos",
+      "descricao": "Cria uma área de estudo por desenho (geometria) ou por ponto (latitude e longitude). Tipo \"propria\" só curador ou admin; estágio de decisão só decisor ou admin, com motivo (403/422). Recusa sem nome ou sem geometria (422) e geometria inválida (400).",
+      "campos": {
+        "nome": { "tipo": "texto", "obrigatorio": true },
+        "geometria": { "tipo": "livre", "descricao": "GeoJSON Point, Polygon ou MultiPolygon em EPSG:4326." },
+        "latitude": { "tipo": "decimal", "descricao": "Com longitude, cria um ponto, se não houver geometria." },
+        "longitude": { "tipo": "decimal" },
+        "tipo": { "tipo": "texto", "anulavel": true, "descricao": "propria, prospeccao (padrão) ou referencia." },
+        "estagio": { "tipo": "texto", "anulavel": true, "descricao": "sinal, hipotese, oportunidade, iniciativa, projeto, negocio_ativo ou encerrada. De iniciativa em diante só decisor ou admin, com motivo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." },
+        "motivo_encerramento": { "tipo": "texto", "anulavel": true, "descricao": "Obrigatório ao encerrar." },
+        "aprendizado": { "tipo": "texto", "anulavel": true },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "responsavel_id": { "tipo": "inteiro", "anulavel": true, "descricao": "Id do usuário; sem o campo, quem cria." },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true, "descricao": "Sem o campo, a RA que contém o centro." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "estudos_editar": {
+      "rota": "PATCH /estudos/:id",
+      "descricao": "Edita uma área de estudo; o valor anterior fica no histórico. Envie o que muda, mais a versao. Autor ou curador editam (própria: só curador); estágio de iniciativa em diante, e encerrar, é do decisor ou admin, com motivo (403/422). Quem não vê a área recebe 404. Recusa versão desatualizada (409).",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número da área." },
+        "nome": { "tipo": "texto" },
+        "tipo": { "tipo": "texto", "descricao": "propria, prospeccao ou referencia." },
+        "estagio": { "tipo": "texto", "descricao": "sinal, hipotese, oportunidade, iniciativa, projeto, negocio_ativo ou encerrada. De iniciativa em diante só decisor ou admin, com motivo." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." },
+        "motivo_encerramento": { "tipo": "texto", "anulavel": true },
+        "aprendizado": { "tipo": "texto", "anulavel": true },
+        "notas": { "tipo": "texto", "anulavel": true },
+        "responsavel_id": { "tipo": "inteiro", "anulavel": true, "descricao": "Id do usuário." },
+        "localidade_id": { "tipo": "inteiro", "anulavel": true },
+        "geometria": { "tipo": "livre", "descricao": "GeoJSON Point, Polygon ou MultiPolygon em EPSG:4326." },
+        "latitude": { "tipo": "decimal", "descricao": "Com longitude, cria um ponto, se não houver geometria." },
+        "longitude": { "tipo": "decimal" },
+        "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." }
+      }
+    },
+    "estudos_remover": {
+      "rota": "PATCH /estudos/:id/remover",
+      "categoria": "estudos",
+      "descricao": "Manda uma área para a lixeira; estudos_restaurar desfaz. Autor ou curador (própria: só curador), ou o admin (403); quem não vê a área recebe 404.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número da área." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "estudos_restaurar": {
+      "rota": "PATCH /estudos/:id/restaurar",
+      "categoria": "estudos",
+      "descricao": "Tira uma área da lixeira. Autor ou curador (própria: só curador), ou o admin (403); quem não vê a área recebe 404.",
+      "campos": {
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número da área." },
+        "motivo": { "tipo": "texto", "anulavel": true, "descricao": "Por que a mudança foi feita; fica no histórico." }
+      }
+    },
+    "estudos_importar_previa": {
+      "rota": "POST /estudos/importar",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Recebe o upload_id de um arquivo enviado pela tela em dois passos; um agente não tem como enviar o arquivo por ferramenta, e o envelope arquivo não serve porque o handler não recebe os bytes."
+    },
+    "estudos_importar_aplicar": {
+      "rota": "POST /estudos/importar/:importacao_id/aplicar",
+      "classe": "auxiliar_de_tela",
+      "motivo": "Segundo passo do assistente de KML/KMZ da tela: a lista de feições a escolher só volta no envio do arquivo, que é da tela."
+    },
+    "ivv_serie": {
+      "rota": "GET /mercado/ivv",
+      "categoria": "mercado",
+      "descricao": "Série mensal do IVV (índice de velocidade de vendas) e dos indicadores de vendas, lançamentos, oferta e preço, com a natureza de cada métrica e a fonte. Só consulta.",
+      "campos": {
+        "de": { "tipo": "texto", "descricao": "Mês inicial, AAAA-MM." },
+        "ate": { "tipo": "texto", "descricao": "Mês final, AAAA-MM." },
+        "segmento": { "tipo": "texto", "descricao": "Segmento como a fonte publica. Sem o campo, não filtra." },
+        "mercado": { "tipo": "texto", "descricao": "Mercado como a fonte publica. Sem o campo, não filtra." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "ivv_periodo": {
+      "rota": "GET /mercado/ivv/periodo",
+      "categoria": "mercado",
+      "descricao": "Agrega o IVV de um período (mês, ano até a data, 12 meses, ano civil, tudo ou intervalo) e compara com o anterior. Só consulta. Sem modo, vale o ano até a data.",
+      "campos": {
+        "modo": { "tipo": "texto", "descricao": "month, ytd, last_12, year, all ou custom." },
+        "ano": { "tipo": "inteiro", "descricao": "Ano, quatro dígitos." },
+        "mes": { "tipo": "inteiro", "descricao": "Mês, 1 a 12." },
+        "de": { "tipo": "texto", "descricao": "Com modo custom, AAAA-MM." },
+        "ate": { "tipo": "texto", "descricao": "Com modo custom, AAAA-MM." },
+        "comparar": { "tipo": "texto", "descricao": "nenhum (padrão), anterior ou ano_anterior." },
+        "segmento": { "tipo": "texto", "descricao": "Segmento como a fonte publica. Sem o campo, não filtra." },
+        "mercado": { "tipo": "texto", "descricao": "Mercado como a fonte publica. Sem o campo, não filtra." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "ivv_acumulado": {
+      "rota": "GET /mercado/ivv/acumulado",
+      "categoria": "mercado",
+      "descricao": "Acumulado mês a mês do IVV num ano. Só consulta. Sem ano, o mais recente com dado.",
+      "campos": {
+        "ano": { "tipo": "inteiro", "descricao": "Ano, quatro dígitos." },
+        "segmento": { "tipo": "texto", "descricao": "Segmento como a fonte publica. Sem o campo, não filtra." },
+        "mercado": { "tipo": "texto", "descricao": "Mercado como a fonte publica. Sem o campo, não filtra." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "ivv_sazonalidade": {
+      "rota": "GET /mercado/ivv/sazonalidade",
+      "categoria": "mercado",
+      "descricao": "Compara uma métrica do IVV mês a mês entre os anos. Só consulta. Recusa métrica desconhecida (400).",
+      "campos": {
+        "metrica": { "tipo": "texto", "descricao": "ivv_pct (padrão), sales_units, launches_units, sold_area_m2, vgv_brl_million, vgl_brl_million, cancellations_units, offers_units, offer_area_m2, vgo_brl_million, asking_price_brl_m2, sale_price_brl_m2 ou launches_developments." },
+        "segmento": { "tipo": "texto", "descricao": "Segmento como a fonte publica. Sem o campo, não filtra." },
+        "mercado": { "tipo": "texto", "descricao": "Mercado como a fonte publica. Sem o campo, não filtra." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "ivv_regional": {
+      "rota": "GET /mercado/ivv-regional",
+      "categoria": "mercado",
+      "descricao": "Retrato do IVV por localidade: ranking, régua do DF, preço contra liquidez e mapa de calor por quartos. Só consulta.",
+      "campos": {
+        "mes": { "tipo": "texto", "descricao": "Mês do retrato, AAAA-MM." },
+        "faixa_quartos": { "tipo": "texto", "descricao": "Faixa de quartos como a fonte publica; padrão TOTAL." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "fipezap_serie": {
+      "rota": "GET /mercado/fipezap",
+      "categoria": "mercado",
+      "descricao": "Preço médio anunciado por m² (FipeZap) de venda e locação, total do DF e por localidade. É preço de anúncio, não de transação. Só consulta. Filtre por período e localidade para encurtar.",
+      "campos": {
+        "segmento": { "tipo": "texto", "descricao": "residencial ou comercial. Sem o campo, os dois." },
+        "tipo_transacao": { "tipo": "texto", "descricao": "venda ou locacao." },
+        "escopo": { "tipo": "texto", "descricao": "\"total\" omite as localidades." },
+        "localidade": { "tipo": "texto", "descricao": "Nome da localidade na fonte." },
+        "de": { "tipo": "texto", "descricao": "Mês inicial, AAAA-MM." },
+        "ate": { "tipo": "texto", "descricao": "Mês final, AAAA-MM." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "fipezap_localidades": {
+      "rota": "GET /mercado/fipezap/localidades",
+      "categoria": "mercado",
+      "descricao": "Lista as localidades com dado FipeZap no segmento, com o nome que a fonte usa. Só consulta.",
+      "campos": {
+        "segmento": { "tipo": "texto", "descricao": "residencial (padrão) ou comercial." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "fipezap_pareado": {
+      "rota": "GET /mercado/fipezap/pareado",
+      "categoria": "mercado",
+      "descricao": "Compara venda e locação do mesmo mês numa localidade, com o yield e o ranking do último mês. Só consulta. Recusa sem localidade (400).",
+      "campos": {
+        "localidade": { "tipo": "texto", "obrigatorio": true, "descricao": "Nome da localidade na fonte (fipezap_localidades)." },
+        "segmento": { "tipo": "texto", "descricao": "residencial (padrão) ou comercial." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_catalogo": {
+      "rota": "GET /diagnostico/catalogo",
+      "categoria": "diagnostico",
+      "descricao": "Catálogo da PDAD: temas, indicadores e suas chaves, itens de ranking, kits de comparação e leituras de dispersão. Só consulta. Use para saber os valores das outras ferramentas de diagnóstico.",
+      "campos": {}
+    },
+    "diagnostico_anos": {
+      "rota": "GET /diagnostico/anos",
+      "categoria": "diagnostico",
+      "descricao": "Lista os anos de PDAD importados e a cobertura de cada um, com avisos sobre o dado. Só consulta.",
+      "campos": {
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_perfil": {
+      "rota": "GET /diagnostico/perfil",
+      "categoria": "diagnostico",
+      "descricao": "Perfil socioeconômico (PDAD) de uma localidade ou da média de todas, por tema. Só consulta. Recusa ano sem PDAD (404) e tema desconhecido (400).",
+      "campos": {
+        "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
+        "localidade": { "tipo": "texto", "descricao": "Código da localidade (ex.: RA_01) ou \"todas\" (padrão)." },
+        "tema": { "tipo": "texto", "descricao": "moradores, saude, educacao, trabalho, domicilios, infra ou economia." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_detalhe": {
+      "rota": "GET /diagnostico/perfil/detalhe",
+      "categoria": "diagnostico",
+      "descricao": "As linhas publicadas de um indicador da PDAD numa localidade. Só consulta. Recusa sem localidade ou indicador (400).",
+      "campos": {
+        "localidade": { "tipo": "texto", "obrigatorio": true, "descricao": "Código da localidade (ex.: RA_01)." },
+        "indicador": { "tipo": "texto", "obrigatorio": true, "descricao": "Chave do indicador (diagnostico_catalogo)." },
+        "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_ranking": {
+      "rota": "GET /diagnostico/ranking",
+      "categoria": "diagnostico",
+      "descricao": "Ordena as localidades por um indicador da PDAD. Só consulta. Recusa indicador fora do ranking (400).",
+      "campos": {
+        "indicador": { "tipo": "texto", "descricao": "income, deed, water, sewage, energy, waste, internet, pea, workTime, health, householdsGrowth, jobsPer1000, jobsDensity ou centrality. Padrão deed." },
+        "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_comparar": {
+      "rota": "GET /diagnostico/comparar",
+      "categoria": "diagnostico",
+      "descricao": "Compara de 2 a 6 localidades nos indicadores de um kit ou em até 4 escolhidos. Só consulta. Recusa quantidade fora disso (400).",
+      "campos": {
+        "localidades": { "tipo": "texto", "obrigatorio": true, "descricao": "Códigos separados por vírgula, de 2 a 6." },
+        "kit": { "tipo": "texto", "descricao": "imob, perfil ou infra." },
+        "indicadores": { "tipo": "texto", "descricao": "Sem kit: de 1 a 4 chaves separadas por vírgula." },
+        "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_dispersao": {
+      "rota": "GET /diagnostico/dispersao",
+      "categoria": "diagnostico",
+      "descricao": "Cruza dois indicadores da PDAD entre localidades, com a correlação descritiva. Só consulta. Recusa leitura desconhecida (400).",
+      "campos": {
+        "leitura": { "tipo": "texto", "descricao": "vert_loc (padrão), fund_loc, emprego_plano, mob, escala_vert, envelh, renda_escritura, cresc_vert ou emprego_loc." },
+        "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
+        "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." }
+      }
+    },
+    "diagnostico_base": {
+      "rota": "GET /diagnostico/base",
+      "categoria": "diagnostico",
+      "descricao": "Inventário das fontes de dado: linhas, última importação, método e achados abertos. Só consulta. A contagem de áreas de estudo não inclui as próprias que quem chama não vê.",
+      "campos": {}
     }
   },
   "dependencias": {
