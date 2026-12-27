@@ -18,7 +18,7 @@ As cores das feições não são literais: vêm dos tokens do tema (`--cor-mapa-
 
 ## Dispersão em tabela (Mercado › IVV por localidade e Diagnóstico › Dispersão)
 
-O SDK 100 não tem `urbi-grafico-dispersao`. As leituras cruzadas (IVV × preço, IVV × oferta,
+O SDK 131 não tem `urbi-grafico-dispersao`. As leituras cruzadas (IVV × preço, IVV × oferta,
 gap × preço; as nove do Diagnóstico) saem como `urbi-tabela` de pontos, com os dois eixos e,
 no Diagnóstico, a correlação de Pearson descritiva. Quando o SDK publicar um gráfico de
 dispersão, a tela troca a tabela por ele sem mudar a rota.

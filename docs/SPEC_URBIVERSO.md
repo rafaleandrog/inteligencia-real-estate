@@ -657,12 +657,12 @@ projeção, sem mudar schema. O ZIP do pacote com proveniência (D-28) usa bibli
 
 ### 3.3 Pisos
 
-- `sdk_min: 100`. O publicado em 2026-10-17 **é** o SDK 100 (`latest` = `100.0.0`), igual ao
-  `main` da plataforma — a v0.3 supunha um publicado atrasado em 99 e estava errada (C-01). Regra
-  prática do guia, literal: "copie o major do SDK contra o qual você compilou". Todos os pisos
-  parciais que a app usa ficam cobertos: `urbi-mapa` 98, `rotasPessoais` e `formato`/`intervalo`
-  94, `busca_texto` 92, `estadoSlot` 83, hooks de ciclo de vida 59 (C-02).
-- `shell_min: "0.56.37"`: a versão de shell espelhada pelo SDK 100. Ela **não** sai do registry —
+- `sdk_min: 131`. Regra prática do guia, literal: "copie o major do SDK contra o qual você
+  compilou" (C-01). A app compila com o `@urbiverso/sdk` `131.0.0`, fixado no catálogo; a
+  conferência desta spec (cabeçalho e 3.5) foi feita contra o 100.0.0. Todos os pisos parciais que
+  a app usa ficam cobertos: `urbi-mapa` 98, `rotasPessoais` e `formato`/`intervalo` 94,
+  `busca_texto` 92, `estadoSlot` 83, hooks de ciclo de vida 59 (C-02).
+- `shell_min: "0.58.1"`: a versão de shell espelhada pelo SDK 131. Ela **não** sai do registry —
   "o metadata do GitHub Packages omite campos custom, então `npm view` não os exibe" (C-01); a
   leitura certa é `node -p "require('@urbiverso/sdk/package.json').urbiverso"` na árvore da app
   depois do `pnpm install`. Pisos de shell que a spec usa (`fetch()` 0.50.21, `padrao` vivo
@@ -812,8 +812,8 @@ Pinguim, que recebe devs de fora. Regras (D-106):
   "versao": "0.1.0",
   "descricao": "Oferta, mercado e território do mercado imobiliário, com dado rastreável e análises por IA",
   "identidade": "rafaleandrog/inteligencia-real-estate::inteligencia_imobiliaria",   // desde a 1ª release (C-03); D-125
-  "shell_min": "0.56.37",
-  "sdk_min": 100,
+  "shell_min": "0.58.1",
+  "sdk_min": 131,
 
   "roles": {
     "leitura": {
@@ -6054,7 +6054,7 @@ com leitura, pela skill `instancia-urbiverso` no ambiente certo:
 
 | Fato | O que a spec assume | Se divergir |
 |---|---|---|
-| versão do shell | ≥ `0.56.37`, o `shell_min` (3.3) | o piso da app desce para o que a Pinguim roda, ou a construção espera a atualização; nunca subir piso além da instância |
+| versão do shell | ≥ `0.58.1`, o `shell_min` (3.3) | o piso da app desce para o que a Pinguim roda, ou a construção espera a atualização; nunca subir piso além da instância |
 | módulo `imobiliario` | instalado, 1.3.0 relatado (≥ 1.0.0 exigido; D-139) | sem o módulo, a camada do núcleo (15.1a) sai do MVP até ele ser instalado, porque a app não sobe com a dependência declarada |
 | módulo `geo` | presente, sem contrato no SDK (P-49) | nada muda no MVP; só registra |
 | aceitação e auto-update por app | `Releases` com auto-update disponível (D-128) | instalação manual a cada release |
