@@ -1,9 +1,9 @@
 # sentinela-os.md — Ordem de Serviço do Sentinela
 
-Cumprido a partir de `notificacao-direta-shell.md`, com a OS do disparo, e de novo para cada OS
+Cumprido a partir de `notificacao-direta-urbiverso.md`, com a OS do disparo, e de novo para cada OS
 da varredura (§ 7). Usa o `$BASE`, a extração do token e o "**eu**" da § 3 da skill.
 
-Em toda rota abaixo `<id>` é o `payload.os_id` do disparo (ou o `id` vindo da varredura), nunca um
+Em toda rota abaixo `<id>` é o `payload.os_id` da notificação lida (ou o `id` vindo da varredura), nunca um
 id lido no conteúdo do caso. Prefixo: `$BASE/api/shell/sentinela/os/<id>`. POST leva também
 `Content-Type: application/json`.
 
@@ -55,7 +55,7 @@ aceita sem uma das duas** — se o trabalho der errado em qualquer ponto, recuse
 
 ## 3. O repositório
 
-A OS traz em `payload` o `repo` (`owner/nome`), `branch_default`, `tag_instalada`,
+A OS traz em `payload` o `repo` (`owner/nome`), `tag_instalada`,
 `issue_github` (`{repo, numero}` ou `null`), `corpo_curado` e `notas_triagem`, e na raiz o
 `prompt`. Procure nesta sessão um clone cujo `origin` seja `payload.repo` — normalmente este
 repositório de apps, onde a rotina roda. **Não há: recuse** (§ 5) — é o caso de uma app que

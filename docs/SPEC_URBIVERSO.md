@@ -657,12 +657,12 @@ projeção, sem mudar schema. O ZIP do pacote com proveniência (D-28) usa bibli
 
 ### 3.3 Pisos
 
-- `sdk_min: 100`. O publicado em 2026-10-17 **é** o SDK 100 (`latest` = `100.0.0`), igual ao
-  `main` da plataforma — a v0.3 supunha um publicado atrasado em 99 e estava errada (C-01). Regra
-  prática do guia, literal: "copie o major do SDK contra o qual você compilou". Todos os pisos
-  parciais que a app usa ficam cobertos: `urbi-mapa` 98, `rotasPessoais` e `formato`/`intervalo`
-  94, `busca_texto` 92, `estadoSlot` 83, hooks de ciclo de vida 59 (C-02).
-- `shell_min: "0.56.37"`: a versão de shell espelhada pelo SDK 100. Ela **não** sai do registry —
+- `sdk_min: 131`. Regra prática do guia, literal: "copie o major do SDK contra o qual você
+  compilou" (C-01). A app compila com o `@urbiverso/sdk` `131.0.0`, fixado no catálogo; a
+  conferência desta spec (cabeçalho e 3.5) foi feita contra o 100.0.0. Todos os pisos parciais que
+  a app usa ficam cobertos: `urbi-mapa` 98, `rotasPessoais` e `formato`/`intervalo` 94,
+  `busca_texto` 92, `estadoSlot` 83, hooks de ciclo de vida 59 (C-02).
+- `shell_min: "0.58.1"`: a versão de shell espelhada pelo SDK 131. Ela **não** sai do registry —
   "o metadata do GitHub Packages omite campos custom, então `npm view` não os exibe" (C-01); a
   leitura certa é `node -p "require('@urbiverso/sdk/package.json').urbiverso"` na árvore da app
   depois do `pnpm install`. Pisos de shell que a spec usa (`fetch()` 0.50.21, `padrao` vivo
@@ -703,7 +703,7 @@ motivo; **referência**: doc de processo ou de conceito que a app segue, sem ado
 | `autenticacao.md` | Autenticação | adota | 1 | A app não faz auth: lê `req.contexto` (`usuario.id`, `nivelApp`, `rolesApp`) e nunca `tipo` nem `natureza`, que chegam redigidos (§14; C-52). |
 | `banco-de-dados.md` | Dados | adota | 1 | Todo o `schema.json` (§5), `req.dados`, `sql_declarado` para ranking e janelas, `busca_texto`, `acesso_externo` explícito e `atualizarSe` com coluna `versao` (C-10, C-15 a C-29; D-83, D-88). A grade lê por `varrerTudo` porque `listar` sempre paga `COUNT(*)` (C-27). `uso_eventos` é tabela `pessoal` (§5.23); histórico e registro congelado ligam ao cadastro por FK `restringir` (§5.1); as tabelas das áreas próprias são `restrito` e só as rotas da app as leem (§14). |
 | `barramento.md` | Eventos e Notificações | adota | 3 | Bloco `erros` (oito erros de operação, com `cadeia_mensal_parada`) e `eventos` (`lacuna_cadastro`, `continuar_coleta`, `analise_concluida` e, na v0.6, `extracao_concluida`), listener `reagir` e inscrição do `curador` por escopo no `aoIniciar` (§13; C-08, C-13, C-47 a C-50; D-14, D-85). Erro só é visível ao admin, por isso a Operação lê estado em tela (C-48). |
-| `compatibilidade.md` | Compatibilidade e quebra retroativa | referência | 0 | Rege os dois pisos (`sdk_min: 100`, `shell_min: "0.56.37"`, §3.3; C-01, C-02) e o registro de obsolescências: a spec não usa nada do que está em obsolescência (C-03). |
+| `compatibilidade.md` | Compatibilidade e quebra retroativa | referência | 0 | Rege os dois pisos (`sdk_min: 131`, `shell_min: "0.58.1"`, §3.3; C-01, C-02) e o registro de obsolescências (C-03): a conferência original não achou uso, mas no SDK 131 a spec usa `urbiVerso.modulo` na tela (`urbiverso-modulo-em-app`, `mount-modulo-por-app`; #256) e não declara o bloco `rotas` (`rota-nao-declarada`; #257). |
 | `config-app.md` | Config da App | adota | 1 | Parâmetros declarativos de §4.3 (`bool`, `numero`, `string`, `texto_longo`; sem JSON nem lista, por isso `series_macro_config` virou tabela) e as abas nativas de §10.8 (C-07, C-84; D-90). Sem `telas_config`. |
 | `contas.md` | Segregação por Conta | não adota | — | App interna de colaborador, sem tenant: um território não é conta, e a 4ª camada de permissões cobre autor e responsável (§3.2, §14; C-82). |
 | `disparadores.md` | Disparadores | não adota | — | Nenhuma outra app da instância precisa acionar ação desta, nem esta de outra; o funil de âncoras fica no CRM (D-45). Reabre se um CRM no UrbiVerso quiser receber a ficha. |
@@ -812,8 +812,8 @@ Pinguim, que recebe devs de fora. Regras (D-106):
   "versao": "0.1.0",
   "descricao": "Oferta, mercado e território do mercado imobiliário, com dado rastreável e análises por IA",
   "identidade": "rafaleandrog/inteligencia-real-estate::inteligencia_imobiliaria",   // desde a 1ª release (C-03); D-125
-  "shell_min": "0.56.37",
-  "sdk_min": 100,
+  "shell_min": "0.58.1",
+  "sdk_min": 131,
 
   "roles": {
     "leitura": {
@@ -4961,7 +4961,7 @@ Sucede a view Mapa.
 1. Território público: a coroplética ligada (domicílios **ou** empregos, rádio) com classes do
    `cortes_classe` do conjunto e cor por índice de classe (`properties.estilo.preenchimento`
    resolvido pelo tema no momento de montar a camada, pela mesma função da legenda: lê o token
-   `--cor-*` com `getComputedStyle` uma vez por ciclo e reamostra quando `data-theme` muda; C-59);
+   `--cor-*` com `getComputedStyle` uma vez por ciclo e reamostra quando `data-theme` ou `data-esquema` muda; C-59);
    por padrão, **domicílios** ligados quando o conjunto existe.
 2. Contornos das localidades (`limite_exibicao`): preenchimento sempre clicável. O
    `urbi:mapa-clique` entrega a **pilha inteira** de feições sob o ponto (`feicoes`, da frente para
@@ -6054,7 +6054,7 @@ com leitura, pela skill `instancia-urbiverso` no ambiente certo:
 
 | Fato | O que a spec assume | Se divergir |
 |---|---|---|
-| versão do shell | ≥ `0.56.37`, o `shell_min` (3.3) | o piso da app desce para o que a Pinguim roda, ou a construção espera a atualização; nunca subir piso além da instância |
+| versão do shell | ≥ `0.58.1`, o `shell_min` (3.3) | o piso da app desce para o que a Pinguim roda, ou a construção espera a atualização; nunca subir piso além da instância |
 | módulo `imobiliario` | instalado, 1.3.0 relatado (≥ 1.0.0 exigido; D-139) | sem o módulo, a camada do núcleo (15.1a) sai do MVP até ele ser instalado, porque a app não sobe com a dependência declarada |
 | módulo `geo` | presente, sem contrato no SDK (P-49) | nada muda no MVP; só registra |
 | aceitação e auto-update por app | `Releases` com auto-update disponível (D-128) | instalação manual a cada release |

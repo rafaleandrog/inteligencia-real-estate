@@ -27,9 +27,9 @@ export function amostrarPaleta(): Paleta {
   return { ...cores, rampa: rampa(rgb(cores.rampaInicio), rgb(cores.rampaFim), CLASSES_PRECO) };
 }
 
-/** Reamostra quando o usuário troca de tema; devolve a função que desconecta. */
+/** Reamostra quando o usuário troca de tema ou só de esquema claro/escuro; devolve a função que desconecta. */
 export function aoTrocarTema(cb: () => void): () => void {
   const obs = new MutationObserver(cb);
-  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-esquema'] });
   return () => obs.disconnect();
 }

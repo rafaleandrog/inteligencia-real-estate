@@ -54,8 +54,8 @@ preenche antes de disparar:
 
 | Arquivo | Filha |
 |---|---|
-| `prompt-implementacao.md` | roda `/implementar` numa fase (ou num lote de issues que colidem) e abre o PR |
-| `prompt-revisao.md` | roda `/revisar-pr-apps` em ciclo; o merge vai autorizado no prompt inicial quando o dono autorizou (§ 2.4) |
+| `prompt-implementacao.md` | roda a skill `implementar` numa fase (ou num lote de issues que colidem) e abre o PR — numa sessão filha ou, se a fase é rápida, num subagente seu (§ 4.5) |
+| `prompt-revisao.md` | roda a skill `revisar-pr-apps` em ciclo e recomenda o merge; quem mergeia é você (§ 6.2) |
 | `prompt-qa.md` | roda a skill `qa` contra a instância de teste e publica o relatório no PR |
 | `prompt-lente-expressa.md` | lente única da trilha expressa — subagente seu, não sessão (§ 6.0) |
 
@@ -149,10 +149,9 @@ Junto do escopo, pergunte ao dono **uma vez**, para o arco inteiro:
 
 Registre a resposta **com as palavras do dono** e o escopo do arco na memória-âncora (§ 9,
 "Concessões do dono") e no checklist vivo. Ela vale para **todo PR do arco**, sem perguntar de
-novo: decide se o prompt inicial de cada revisão leva a autorização de merge (§ 6.1), se a
-coordenadora mergeia pelo fallback de execução (§ 6.2) e se ela dispara a release. O dono
-escolheu revisar ele mesmo: a revisão roda sem autorização, a coordenadora não mergeia, e o PR
-pronto vai a ele.
+novo: decide se a coordenadora mergeia o que a revisão recomendar (§ 6.2) e se ela dispara a
+release. O dono escolheu revisar ele mesmo: a revisão roda sem autorização, a coordenadora não
+mergeia, e o PR pronto vai a ele.
 
 **Essa resposta é a ordem expressa.** A regra do repositório que exige ordem expressa na conversa
 para merge e release — num repositório de app, a do `KIT.md` — fica cumprida por ela: foi dada na
@@ -238,7 +237,7 @@ pelo dono, a decisão é dele — não volte ao assunto.
   não vem. O relatório de QA vai como comentário no PR, e a coordenadora o lê de lá (§ 7.2).
 - **Todo prompt pede "Início · Fim · Duração" no fim do reporte.** É o que calibra a rede de
   segurança e as estimativas que você dá ao dono — tempo de referência na § 10.
-- **Rede de segurança:** enquanto houver filha viva, mantenha **um** `send_later` de ~15 minutos
+- **Rede de segurança:** enquanto houver filha viva, mantenha **um** `send_later` de ~45 minutos
   armado; ao acordar por ele, faça o check-in (§ 5) e rearme. Sem filha viva, **apague** o
   pendente (`delete_trigger`). O reporte por `@parent` é o caminho principal; a rede cobre a filha
   que travou, ficou ociosa ou cuja mensagem se perdeu.
@@ -252,6 +251,13 @@ isso:
 - fases que tocam os **mesmos arquivos** vão **em sequência**;
 - issues que **colidem** vão **juntas num PR só**, numa filha só;
 - o resto paraleliza à vontade.
+
+O custo da integração tem uma segunda forma, que só aparece com revisões paralelas: **a revisão
+que fecha em Sucesso logo antes de outro merge reporta um head que já ficou para trás**. Quem
+cuida disso é o merge (§ 6.2): a cada merge você avisa as revisões vivas do mesmo repositório, e head cuja base
+reportada não é o `main` atual não se mergeia. E quando uma fase deixa um tipo ou nome
+**transitório** para outra fase paralela apagar, avise as duas revisões de quem apaga o quê —
+senão uma cobra da outra o que é escopo dela.
 
 ### 4.4 Disparando
 
@@ -269,22 +275,64 @@ Para cada filha: leia o modelo da tabela do topo, preencha os marcadores, e cham
 `list_environments`; na dúvida, pergunte ao dono qual é — nunca invente). Implementação e
 revisão herdam o ambiente desta sessão. Registre o `session_id` no checklist e na memória.
 
+**O prompt da filha não pode começar com `/`**: `create_session` recusa. Por isso os modelos abrem
+com "Invoque a skill `<nome>` (ferramenta Skill) com os argumentos `…`" — não troque essa linha
+por um comando de barra.
+
+### 4.5 Implementação rápida vai a subagente
+
+Fase que você estima em **5 a 20 minutos de implementação** — poucas áreas, decisões já escritas
+na sub-issue, nada a descobrir no caminho — pode ir a um **subagente seu** em vez de uma sessão
+filha: custa menos que provisionar uma sessão. Ele é a implementação, não você: o invariante do
+topo vale igual, porque quem confere e quem revisa continuam sendo outros.
+
+- **Como:** `Agent`, `subagent_type: "general-purpose"`, `run_in_background: true`, com o
+  `isolation` que dá a ele uma **árvore de trabalho própria** — nunca a sua. O prompt é o
+  `prompt-implementacao.md`, preenchido igual, com uma troca: em vez do `send_message`, ele
+  **responde** com o bloco de reporte no mesmo formato, e é essa resposta que você lê.
+- **Só fase do repositório que esta sessão tem clonado.** A árvore isolada sai do seu clone, e
+  não há outro de onde tirá-la: fase em outro repositório vai a sessão filha, com o `source_url`
+  dele.
+- **Branch:** escreva no prompt dele, com todas as letras, mesmo que o modelo já diga — nem toda
+  versão do modelo traz essas linhas: `git fetch origin main` antes de criar a branch (merge feito
+  pela API não atualiza a referência local do clone); branch própria, criada de `origin/main`; `git branch
+  --unset-upstream` logo depois; push sempre `git push -u origin <branch>` com o nome explícito.
+  A árvore isolada evita que ele troque a branch debaixo de você; o upstream desfeito e o nome
+  explícito evitam o push na `main`.
+- **O limite:** o subagente roda no seu container e **morre com ele** (a sua sessão parada ou
+  reciclada leva junto o trabalho não empurrado), e a resposta dele **entra no seu contexto** — o
+  bloco de reporte é curto de propósito. Fase grande, com descoberta ou com muitos arquivos,
+  continua em sessão filha; dois subagentes de implementação ao mesmo tempo, também não.
+- **Revisão é sempre sessão própria**, nunca subagente — nem de PR que um subagente implementou.
+  A exceção é a lente da trilha expressa (§ 6.0), que é revisão de outra natureza.
+- No checklist, a coluna Sessão diz `subagente`; ele não pede rede de segurança (a conclusão dele
+  te acorda), mas conta como trabalho vivo: não compacte com ele rodando.
+
 ## 5. Check-in
 
 Um check-in começa quando uma filha reporta, quando a rede de segurança dispara ou quando chega
 evento de PR. Ele é **uma rodada de leitura em paralelo** — várias ações independentes numa
-chamada só: `get_session` de cada filha viva, o PR de cada uma (estado, head, CI, mergeable), os
-eventos das que pareçam paradas. Depois, as escritas: checklist, arquivamentos, próximos disparos.
+chamada só — e **barata**: `list_sessions` com `limit` pequeno (ou `get_session` por filha viva)
+e, de cada PR, só os campos que decidem — estado, head, CI, `mergeable_state`, último comentário —,
+pela API com filtro de campos (`gh api … --jq`), nunca o PR inteiro. **`list_events` só para a
+filha que parece parada**, com `kinds` e `limit` pequenos: uma chamada com 15 eventos custou ~10
+mil tokens de contexto no arco que mediu isso, e o check-in comum não precisa dela. Depois, as
+escritas: checklist, memória-âncora (§ 9), arquivamentos, próximos disparos.
 
-- **Arquive a sessão assim que ela reporta o fim** (`archive_session`). Sessão terminada e não
-  arquivada é container ocupado e ruído no próximo check-in.
+- **Arquive a sessão assim que ela termina** (`archive_session`): implementação e QA, ao
+  reportar; revisão, quando o PR dela fecha — mergeado, ou abandonado por você — ou quando você
+  abre o ciclo novo dele em outra sessão (§ 6.3). O veredito não é o fim dela: no caminho padrão
+  todo veredito fecha sem merge, porque a revisão só recomenda, e até o merge ela ainda pode
+  precisar trazer `main` (§ 6.2) ou conferir uma decisão sua (§ 6.3) — o mesmo que o
+  `prompt-revisao.md` diz a ela. Sessão terminada e não arquivada é container ocupado e ruído no
+  próximo check-in.
 - **Item novo mandado por `send_message` no meio da implementação pode não entrar.** Antes de
   disparar a revisão, **confira o corpo do PR contra o pedido** — inclusive os adendos. Faltou,
   devolva à filha de implementação (ou, arquivada, abra outra com o delta), não deixe a revisão
   descobrir.
 - **Sessão de revisão pode ficar ociosa**: uma lente em background que terminou sem notificar, um
-  CI pendente que não a acorda. Se `get_session` mostra `idle` sem reporte, leia os eventos
-  recentes (`list_events` com `kinds: ["assistant", "result"]`) e **cutuque por
+  CI pendente que não a acorda. Se ela aparece `idle` sem reporte, leia os eventos
+  recentes (`list_events` com `kinds: ["assistant", "result"]`, `limit` pequeno) e **cutuque por
   `send_message`** dizendo o que você vê ("o CI do head <sha> ficou verde; a rodada 2 pode
   seguir").
 - Atualize o checklist vivo **a cada check-in**, mesmo quando nada mudou de etapa — o carimbo de
@@ -309,8 +357,12 @@ head que a implementação reportou (`git diff --numstat <merge-base>...<head>`)
 - **Tamanho:** até **200 linhas de código**, adições mais remoções, em até **6 arquivos de
   código**. Teste e `.md` ficam fora das duas contas: teste novo é o que se quer, e doc anda com
   o código. PR só de teste ou só de documentação cabe por definição.
-- **Nenhum gatilho de contrato:** nada que toque os gatilhos que forçam o esforço Profundo na
-  § 2.1 da skill de revisão do destino. Esses gatilhos se citam, não se copiam: quando a lista
+- **Nenhum gatilho de contrato:** nada que a § 2.1 da skill de revisão do destino trate como
+  contrato — o que lá força o esforço Profundo (a lista de gatilhos e a condição à parte que a
+  seção dá ao diff em `modulos/*` na de apps, que só conta nos arquivos que ela nomeia) e as
+  faixas de contrato sensível que lá garantem a lente de contrato no tier sensível, mesmo sem
+  forçar Profundo (a de shell). O que a seção só liga como lente ou camada, sem tratar como
+  gatilho (tela, ou diff em `modulos/*` fora desses arquivos), não veda a trilha. Esses gatilhos se citam, não se copiam: quando a lista
   crescer para a revisão, cresce para a trilha. A única leitura própria daqui: `manifesto.json`
   que muda **só** o campo `versao` não é gatilho — subir versão é rotina de app. O resto do
   manifesto (identidade, permissões, pisos) é.
@@ -377,7 +429,8 @@ o PR vai à normal.
 
 ### 6.1 Disparo da revisão
 
-Prompt pelo `prompt-revisao.md`: **`/revisar-pr-apps <n> — máximo 3 rodadas`**, com a linha
+Prompt pelo `prompt-revisao.md`: a skill **`revisar-pr-apps`** com os argumentos **`<n> — máximo 3
+rodadas`**, com a linha
 **`Branch liberada — <sha>`** já no prompt. Ela atende o portão da branch da revisão (regra da
 skill de revisão, não desta): a filha de implementação já reportou o fim e foi
 arquivada, então a coordenadora é quem pode afirmar que a branch está livre — e o `<sha>` é o
@@ -390,11 +443,18 @@ dispare: rode o kit primeiro (§ 3.2), num PR próprio e mergeado, e só então 
 sobre o head atualizado. Disparar sem ela é a filha não achar a skill e, sem a parada do
 `prompt-revisao.md`, revisar de memória.
 
-**Com o merge autorizado na § 2.4, a autorização vai no PROMPT INICIAL**, condicionada: "merge
-autorizado **se** o ciclo fechar em Sucesso **e** o CI do head estiver verde". `send_message`
-posterior não vale como autorização — a skill de revisão exige a autorização na chamada, e
-mensagem no meio do ciclo não é a chamada. O dono escolheu revisar ele mesmo: o prompt leva "Não
-mergeie." no lugar da linha.
+**A revisão recomenda; quem mergeia é você** (§ 6.2). O prompt leva "Não mergeie" com o pedido
+de veredito, portão item por item e head final — seja qual for a resposta da § 2.4: com o merge
+autorizado, quem o executa é você; com o dono revisando, o PR pronto vai a ele.
+
+**A exceção — a revisão mergeia ela mesma** — só com o merge autorizado na § 2.4 e quando você
+não vai estar lá para agir sobre o relatório (uma compactação prevista no meio do ciclo, por
+exemplo). Aí a autorização vai no **prompt inicial**, condicionada: "merge autorizado **se** o
+ciclo fechar em Sucesso, o CI do head estiver verde, o portão estiver inteiro conferido **e**, no
+momento do merge, a base do head for o `main` atual com o `mergeable_state` `clean`" — o bloco da
+exceção do `prompt-revisao.md`. `send_message` posterior não vale como
+autorização — a skill de revisão a exige na chamada, e mensagem no meio do ciclo não é a chamada.
+Registre a exceção no checklist, com o motivo.
 
 ### 6.2 Quem mergeia, e quando
 
@@ -402,31 +462,52 @@ O portão de merge é o da `revisar-pr-apps` — § 9, "Merge": CI verde no head
 executada com os pulados declarados, `Closes #<n>` em inglês repetido por issue (na forma
 completa para issue de outro repositório), doc no mesmo PR e a `versao` do `manifesto.json`
 coerente com o que o PR faz. Quem confere o portão
-é a filha: o `prompt-revisao.md` pede o portão **item por item e o head final** no reporte.
+é a filha: o `prompt-revisao.md` pede o veredito, o portão **item por item e o head final** no
+reporte.
 
-**Quem mergeia é a revisão**, com a autorização do prompt inicial. A coordenadora nunca mergeia
-o que a revisão deixou de mergear por item do portão (reporte com "barrado por", ou item não
-conferido — **mesmo em Sucesso**: o portão da § 9 é conferido depois do desfecho), nem ciclo que
-não fechou em Sucesso. O julgamento de suíte, doc e versão é da revisão; o fechamento da § 8 é
-outra verificação, depois dos merges.
+**A revisão recomenda; quem mergeia é a coordenadora**, quando o dono autorizou o merge na § 2.4.
+É o caminho padrão porque mergear daqui é o que se mede melhor: a sessão de revisão era barrada
+com frequência pelo classificador ao mergear, e a coordenadora é a única que vê todos os PRs do
+arco — só ela sabe que outro merge acabou de deixar um head para trás. No arco que mediu isso
+(sete merges assim) não houve problema nenhum.
 
-**O fallback de execução** — um dos dois merges da coordenadora (o outro é o da trilha
-expressa, § 6.0), e só com **as duas coisas**: o merge
-autorizado na § 2.4 **e** a revisão daquele PR rodada com a autorização no prompt inicial. Revisão
-rodada sem ela (ou com "Não mergeie.") a coordenadora nunca mergeia: dispara revisão nova com a
-autorização no prompt. A revisão fechou em Sucesso e reportou o head final com **todos os itens do portão conferidos** e
-sem "barrado por", mas não mergeou (ociosa, travada pelo classificador, ou recusando porque a
-autorização veio em "notificação automática"). A coordenadora mergeia pela API
-(`merge_pull_request`, **squash**, `sha` esperado = head final reportado, não o da última rodada:
-o passe de fechamento commita quando há conserto) **só se** o head atual do PR for esse head, o CI
-estiver verde nele, o PR for mergeable e o corpo tiver `Closes` em inglês por issue (na forma
-completa para issue de outro repositório). Qualquer divergência: não mergeia. O dono escolheu
-revisar ele mesmo: não há fallback — diga a ele que o PR está pronto, com o head final e o portão
-item por item.
+**O merge pelo portão reportado** — você mergeia pela API (`merge_pull_request`, **squash**,
+`sha` esperado = head final reportado, não o da última rodada: o passe de fechamento commita
+quando há conserto) **só se**, tudo ao mesmo tempo:
 
-Depois do fallback, a sessão de revisão costuma **ficar muda** — o classificador dela lê o merge
-que ela não fez como "merge sem revisão" e trava o reporte. Não espere: confirme pelo GitHub (PR
-`merged`) e arquive a sessão.
+- a revisão fechou em **Sucesso**, recomendou o merge e reportou **todos os itens do portão
+  conferidos**, sem "barrado por" — item barrado ou não conferido segura o merge **mesmo em
+  Sucesso**: o portão da § 9 é conferido depois do desfecho;
+- o head atual do PR é o head final reportado, com o CI verde nele;
+- **a `base:` do reporte é o `main` atual** — o sha de `main` que o head final reportado contém é
+  o head de `main` agora. Não é: o head reportado ficou para trás — por um merge que entrou depois
+  do relatório, ou antes dele sem que a revisão trouxesse `main` —, e o relatório não vale mais;
+  não mergeie, mande a revisão trazer `main` e reportar de novo (abaixo), e espere o relatório
+  novo. O que se confere é a base, não a ordem entre o merge e o relatório;
+- o `mergeable_state` é `clean` (`behind`, `dirty`, `blocked`, `unstable` ou `unknown`: não
+  mergeie — `behind` e `dirty` pedem relatório novo; `unstable` é check não obrigatório pendente
+  ou vermelho: pendente, espere, vermelho é o porquê a olhar; os outros, olhar o porquê);
+- o corpo tem `Closes` em inglês por issue (na forma completa para issue de outro repositório).
+
+Qualquer divergência: não mergeia. O julgamento de suíte, doc e versão é da revisão; você confere
+que ela o reportou, não o refaz. O fechamento da § 8 é outra verificação, depois dos merges. O
+dono escolheu revisar ele mesmo: não há merge seu — diga a ele que o PR está pronto, com o head
+final e o portão item por item.
+
+**A cada merge, avise todas as revisões vivas** por `send_message`: "`main` andou para `<sha>`
+(merge do PR #<n>); traga `main` para a branch, rode a rodada de conferência do delta e reporte de
+novo, com o head novo". Vale para toda revisão viva **cujo PR é no mesmo repositório do merge** —
+num arco misto, o `main` de outro repositório não é a base delas —, antes ou depois do reporte — é o que o
+`prompt-revisao.md` manda ela fazer quando o aviso chega. É o que transforma o head que ficou para
+trás num relatório novo, em vez de num merge de head velho ou numa revisão que só descobre isso
+no fim.
+
+**A exceção — a revisão mergeia** (§ 6.1): o portão é o mesmo, conferido por ela — o da skill e
+os itens de atualidade acima (base do head = `main` atual e `mergeable_state` `clean`, no momento
+do merge), que o bloco da exceção do `prompt-revisao.md` exige porque ali ninguém garante que o
+aviso de `main` chega —, e o reporte diz "Merge: feito" com o sha. Reporte com "barrado por" você nunca mergeia; autorizada, em Sucesso,
+com o portão inteiro conferido e sem merge (travada, ociosa), o PR volta ao caminho padrão acima,
+com todos os itens.
 
 Depois de todo merge, confira que a issue **fechou** (`Closes #1, #2` fecha só a #1; keyword no
 título não vale); não fechou, feche e registre o motivo.
@@ -438,9 +519,21 @@ título não vale); não fechou, feche e registre o motivo.
 - **O mesmo ponto voltando três vezes é desenho errado**, não conserto mal feito. A coordenadora
   decide o contrato **pela recomendação do revisor**, registra a decisão como **vetável pelo
   dono** (checklist + aviso a ele) e abre um ciclo novo de revisão com **a decisão escrita no
-  prompt**. Sem a decisão escrita, o ciclo novo reabre a mesma discussão.
+  prompt** (se a decisão é pequena, vale o caso abaixo). Sem a decisão escrita, o ciclo novo reabre a mesma discussão. No arco que mediu isso,
+  quatro de seis revisões fecharam o primeiro ciclo por uma decisão de contrato que a spec não
+  escrevia — duas por ponto reincidente, duas por decisão de desenho — e as oito decisões tomadas pela recomendação convergiram no ciclo
+  seguinte. Escrever na sub-issue as decisões de contrato que a fase vai encontrar é a economia
+  maior do arco.
+- **Decisão pequena vai à mesma sessão, se ela está viva.** Por `send_message`, com a decisão
+  escrita: ela roda mais uma rodada de conferência e reporta — mais barato que provisionar sessão.
+  Ciclo novo, em **sessão nova**, quando a decisão abre bloqueante de código a consertar ou a
+  sessão já está grande. A mensagem leva só a decisão, nunca autorização de merge (§ 6.1).
 - **Frase de contrato duplicada em dois docs** é causa comum de ponto reincidente — cada conserto
   acerta um e o outro diverge. A decisão nesse caso é **fonte única + link**.
+- **Garantia pré-existente em `main` que a revisão cobra do PR** — o defeito já estava lá antes
+  da fase — vira **sub-issue nova do arco**, com fase própria, e sai do PR. Destrava a fase sem
+  empurrar o problema para depois do arco. Ela entra no escopo que o dono liberou só se ele cobre
+  o arco inteiro; senão, espera o ok dele como qualquer fase (§ 4.1), e avisa-o nos dois casos.
 
 ### 6.4 O que a revisão deixa para trás
 
@@ -468,7 +561,7 @@ arquivo e em `fechamento-app.md` ou `fechamento-modulo.md` (§ 2).
 - `create_session` com **`permission_mode: "acceptEdits"`** — em `auto`, o classificador bloqueou
   três de quatro sessões de QA medidas — e o `environment_id` do ambiente dedicado de QA.
 - **Sem `send_message`** (§ 4.2): o relatório vai como comentário no PR, e a coordenadora o lê de
-  lá no check-in seguinte. A rede de segurança é o que te acorda.
+  lá no check-in seguinte. A rede de segurança de 45 minutos (§ 4.2) é o que te acorda.
 - **Lista de verificação visual para o dono** no corpo do PR: o que olhar na tela, com o **caminho
   exato** (menu → tela → ação). QA por API não vê tela, e é o dono quem fecha essa parte.
 
@@ -493,9 +586,10 @@ que o arquivo existe para lembrar.
 
 ## 9. Contexto — a memória-âncora e a compactação
 
-A coordenação dura horas e atravessa compactação. O que a mantém de pé é uma **memória-âncora**
-fora do repositório — no **scratchpad** da sessão (nunca no repo: não é entrega, e commitá-la
-moveria head) —, atualizada **a cada evento**:
+A coordenação dura horas, e o objetivo é **atravessar o arco sem auto-compactar**. O que a mantém
+de pé, se a compactação vier assim mesmo, é uma **memória-âncora** fora do repositório — no
+**scratchpad** da sessão (nunca no repo: não é entrega, e commitá-la moveria head) —, atualizada
+**a cada evento**:
 
 ```markdown
 # Memória-âncora — <arco>
@@ -503,19 +597,62 @@ moveria head) —, atualizada **a cada evento**:
 ## Concessões do dono (palavras dele, com escopo)
 - <data hora> "<palavras exatas>" → escopo: <fases>; merge: <autorizado | dono revisa>; trilha expressa: <sim/não>; release: <dispara | espera o dono>; compactação autônoma: <sim/não>
 
+## Salvo em
+- <data hora> · contexto ~<k> mil tokens
+
 ## Estado
 - emoji do arco: <emoji> (primeiro caractere do título de toda filha, § 4.4)
 - guarda-chuva #<n>, comentário do checklist <id>
 - send_later pendente: <trigger_id> (<hora>) | nenhum
-- filhas vivas: <session_id> — <papel> — PR #<n> — disparada <hora>
+- filhas vivas: <session_id | subagente> — <papel> — PR #<n> — disparada <hora>
+- último merge em `main`: <sha> (PR #<n>, <hora>)
 
 ## Decisões (vetáveis pelo dono) e pedidos parqueados
 ## Próximo passo
 ```
 
+### 9.1 Horário e tamanho do contexto — e a auto-compactação
+
+**A cada check-in, grave em "Salvo em" o horário e o tamanho do seu contexto** naquele momento —
+o que a sessão mostra de uso de contexto, ou a sua melhor estimativa em tokens. É por ele que você
+percebe a auto-compactação, que não avisa: **contexto atual menor que o anotado** quer dizer que
+ela aconteceu entre o salvamento e agora. Nesse caso, antes de qualquer outra coisa:
+
+1. reconstrua o contexto pela memória-âncora — releia-a inteira, e o modelo de prompt que vier a
+   usar;
+2. recupere o que aconteceu **entre o horário do salvamento e agora**: o estado de cada filha
+   (`list_sessions`), de cada PR (head, CI, `mergeable_state`, merge, comentários novos desde o
+   horário salvo) e o checklist vivo — reportes que chegaram nesse intervalo podem estar só no
+   resumo da compactação, ou nem nele;
+3. atualize a memória com o que achou, com o horário e o tamanho novos, e só então siga — se a
+   concessão abaixo existir; senão, reporte o estado ao dono e espere.
+
+### 9.2 Economia de contexto
+
+O contexto da coordenadora é o recurso que o arco gasta, e o que gasta é o que ela **lê e cola**,
+não o que ela decide. No arco que mediu isso, foi de ~60 mil tokens na largada a ~330 mil no fim
+de cinco fases, e o que mais pesou foram os prompts inteiros das filhas e os relatórios delas.
+Por isso:
+
+- **Leia o PR pelos campos que decidem** (§ 5), nunca o diff nem a conversa inteira — salvo na
+  trilha expressa, que manda ler a conversa, os comentários e os corpos e colá-los no prompt da
+  lente (§ 6.0). Precisa
+  entender um diff ou um relatório longo para decidir? Mande um subagente `Explore` ler e voltar
+  com a resposta em poucas linhas.
+- **`list_events` só para a filha parada**, com `kinds` e `limit` pequenos.
+- **Prompt de filha enxuto**: preencha os marcadores do modelo; decisão, spec e contexto vão por
+  link à issue, não copiados — a filha lê a issue. O prompt entra inteiro no seu contexto a cada
+  disparo.
+- **O relatório da filha é o bloco de reporte**, curto de propósito; o relatório completo fica no
+  PR, e você o abre só quando o bloco não basta para decidir.
+- **Releia da memória-âncora, não da conversa**, e não releia a skill inteira a cada fase — só o
+  modelo ou o fechamento que vai usar.
+
+### 9.3 Compactação e decisões
+
 - **Compacte com handoff num momento quieto, antes de ~70% do contexto** — nenhuma filha
-  reportando, checklist em dia, memória escrita. Compactar no meio de um check-in perde o que
-  estava só na cabeça.
+  reportando, nenhum subagente rodando, checklist em dia, memória escrita. Compactar no meio de
+  um check-in perde o que estava só na cabeça.
 - **Seguir autônoma através de auto-compactação só com concessão explícita do dono**, registrada
   **no topo** da memória com as palavras dele e o escopo. Sem ela, depois de compactar você relê a
   memória, reporta o estado e espera o dono.
@@ -526,15 +663,20 @@ moveria head) —, atualizada **a cada evento**:
 
 ## 10. Tempos de referência
 
-Medidos num arco de ~40 PRs; servem para dimensionar a rede de segurança e responder "quanto
-falta":
+Servem para dimensionar a rede de segurança e responder "quanto falta". Duas medições: um arco de
+~40 PRs, quase todos pequenos, e um arco de contrato de seis PRs (notificação canônica), onde
+cada fase mudava contrato entre o núcleo, o SDK e as apps:
 
-| Filha | Duração típica |
-|---|---|
-| implementação | 1–19 min |
-| revisão | 9–56 min — 2 a 3 rodadas; +1 rodada se trouxer `main` |
-| QA | 6–27 min |
-| lente expressa | sem medição ainda — registre início e fim no checklist |
+| Filha | Arco de ~40 PRs | Arco de contrato |
+|---|---|---|
+| implementação | 1–19 min | 15–46 min |
+| revisão | 9–56 min — 2 a 3 rodadas; +1 rodada se trouxer `main` | 28–194 min por PR, somando os ciclos (1 a 3 ciclos) |
+| QA | 6–27 min | — |
+| lente expressa | sem medição ainda — registre início e fim no checklist | — |
+
+No arco de contrato **o custo esteve na revisão, não na implementação**: quatro de seis PRs
+precisaram de mais de um ciclo, por decisão de contrato que a spec não escrevia (§ 6.3). Para
+estimar ao dono, use a coluna do arco que se parece com o seu.
 
 Filha bem acima do teto do papel dela é sinal para o check-in olhar os eventos, não para esperar.
 
@@ -542,14 +684,17 @@ Filha bem acima do teto do papel dela é sinal para o check-in olhar os eventos,
 
 - não edita arquivo do repositório — código, doc ou teste —, nem para destravar uma filha;
 - não começa fase que o dono não liberou;
-- não mergeia sem o merge autorizado na § 2.4, nem PR cuja revisão não tinha autorização no prompt
-  inicial, nem ciclo que não fechou em Sucesso, nem o que a revisão deixou de mergear por item do
-  portão (qualquer "barrado por", inclusive em Sucesso); os
-  únicos merges dela são o fallback de execução da § 6.2 e o da trilha expressa da § 6.0;
+- não mergeia sem o merge autorizado na § 2.4, nem ciclo que não fechou em Sucesso com o merge
+  recomendado, nem PR com item do portão barrado ou não conferido (qualquer "barrado por",
+  inclusive em Sucesso), nem head cuja base reportada não é o `main` atual; os únicos
+  merges dela são o merge pelo portão reportado da § 6.2 e o da trilha expressa da § 6.0;
+- não mergeia sem avisar, logo depois, as revisões vivas do mesmo repositório de que `main` andou;
 - não põe PR na trilha expressa sem a concessão do dono, nem rebaixa para ela o que mediu normal,
   nem o devolve à expressa depois de um bloqueante;
 - não recusa o merge nem a release que a resposta da § 2.4 autorizou, nem a pede de novo PR a PR;
-- não autoriza merge por `send_message` posterior — só no prompt inicial da revisão;
+- não autoriza merge à revisão por `send_message` posterior — a exceção da § 6.1 só vale no
+  prompt inicial;
+- não faz revisão em subagente — a lente da trilha expressa é a única leitura que não é sessão;
 - não chama rota de instância com `homolog`, `upgrade`, `release` ou `atestado`, nem homologa a
   plataforma ou a release de uma app: isso o dono faz na instância;
 - não fecha fase de memória: release, verificação e aviso seguem o fechamento do destino (§ 8);
@@ -557,4 +702,4 @@ Filha bem acima do teto do papel dela é sinal para o check-in olhar os eventos,
 - não aceita "lacuna da plataforma" sem confirmação contra o bundle do SDK, nem resolve lacuna
   com bypass na app;
 - não usa `AskUserQuestion` nem saída estruturada em subagente;
-- não deixa filha viva sem rede de segurança, nem rede armada sem filha viva.
+- não deixa filha viva sem rede de segurança de 45 minutos, nem rede armada sem filha viva.

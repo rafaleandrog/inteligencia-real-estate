@@ -6,7 +6,8 @@ qual for o arco: o fechamento é do repositório da fase, não de onde a coorden
 ## 1. Merge
 
 A regra é a do núcleo, sem nada próprio daqui: a resposta do dono na preparação do arco
-(`SKILL.md` § 2.4) decide, e o fallback de execução é o da `SKILL.md` § 6.2.
+(`SKILL.md` § 2.4) decide se há merge, e quem o executa — a coordenadora, pelo portão que a
+revisão reporta — está na `SKILL.md` § 6.2.
 
 ## 2. Release
 

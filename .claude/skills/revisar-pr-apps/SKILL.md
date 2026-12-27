@@ -192,7 +192,7 @@ segundos e os agentes levam minutos: se discordar, ele interrompe, e isso é gr�
 
 ```
 Revisando o PR #<n> (rodada <N>). <N> arquivos, +<x>/−<y>, <áreas>.
-Esforço <nível>: <N> lentes, motor <composição — Codex+Kimi, ou o que sobrou, com motivo>. Início <timestamp>.
+Esforço <nível>: <N> lentes, motor decidido pelo preflight do 2.2 (declarado no relatório). Início <timestamp>.
 Modo <revisão fria (rodada única) | ciclo, até <R> rodadas, conserto delegado>.
 ```
 
@@ -228,7 +228,7 @@ sendo revisado. O motor viaja dentro da skill; não mora no repo revisado e não
 - **Superfície de docs do briefing de contratos:** `node_modules/@urbiverso/sdk/docs/`, lido
   **por inteiro** — nunca `docs/shell/` do monorepo. O motor lê o SDK instalado na árvore, que
   é a superfície que o autor da app enxerga. Ver *Superfície de leitura*, no topo.
-- **Faixas que sobem para `gpt-6-sol` no Profundo:** migração, `schema.json`,
+- **Faixas que sobem para `gpt-6.1-sol` no Profundo:** migração, `schema.json`,
   `manifesto.json`, permissões, contas, auditoria.
 - **`BASE`** é o merge-base calculado no passo 2 (nunca o nome da branch) e **`WT`** é a árvore
   que as lentes leem.
@@ -402,7 +402,9 @@ regra que o bundle diz diferente desta lista vale o bundle.
   `req.arquivos` existe e responde `503` sem ele, em vez de lançar.
 - **Mount e gate.** A tela fala com o próprio módulo pelo mount direto `/api/modulos/<slug>/…`,
   via `urbiVerso.modulo(slug, caminho)` — sem URL escrita à mão; as apps o alcançam em
-  `/api/<app>/modulos/<slug>/…`, e o handler é o mesmo. **Todo handler** declara o que exige com
+  `/api/<app>/modulos/<slug>/…`, por dentro do servidor (`req.modulos.<slug>.chamar`), e o
+  handler é o mesmo. Num PR de app, `urbiVerso.modulo(` ou `/modulos/…` no frontend é a
+  obsolescência `urbiverso-modulo-em-app`. **Todo handler** declara o que exige com
   `req.flagsModulo.exigir([{ entidade, flag }])`: rota sem `exigir` abre a entidade a toda app que
   dependa do módulo, e é bloqueante.
 - **Alçada `nucleo`, não `nivelApp`.** Módulo não tem usuários nem papéis: a tela e o mount
@@ -423,6 +425,24 @@ Estas falham em silêncio e por isso quase nunca aparecem sozinhas:
   completa (`Closes <owner>/<repo>#308`).
 - **UI e API andam juntas.** Capacidade na API sem controle correspondente na tela é feature
   invisível. Se não merece UI, não deve existir na API.
+- **Rota de app nova ou alterada está declarada no bloco `rotas` do manifesto** (se a app já
+  declara o bloco, ou o PR o introduz): rota sem declaração, declaração para rota que não existe e
+  `campos` que não fecham com o que o handler lê são achados. A **qualidade da descrição** é
+  achado também, porque um modelo escolhe a ferramenta por ela: tem de dizer o caso normal, o que
+  altera e quando recusa, sem prometer borda nem repetir o que o schema já diz; `destrutiva` pelo
+  critério do `mcp.md` (§ O critério de `destrutiva`), julgado pelo efeito normal: marca o que apaga
+  de vez, sobrescreve conteúdo sem guardar versão, leva a estado final sem desfazer ou sai da
+  instância; lixeira com restaurar, transição que outra ferramenta desfaz e evento de domínio não
+  marcam, e sequência rara não é achado; categoria coerente com a vizinhança. Endereço acima
+  do teto de ferramentas (raiz com as injetadas, categoria ou subcategoria declarada; ficam fora `tudo` e a `config`) é observação,
+  nunca bloqueante — o `urbi-empacotar` já avisa. Contrato no `mcp.md` do bundle (§ Rotas próprias das
+  apps, § Teto por endereço).
+- **Rota não declarada é bloqueante a partir do `erro_apos` da obsolescência
+  `rota-nao-declarada`**, leia a data no `obsolescencias.json` do bundle. Vale para toda rota do
+  `rotas` e do `rotasPessoais` da app e do `rotas` do módulo, em qualquer profundidade de
+  sub-router, mesmo que a app ainda não declare o bloco. Rota que não se declara (caminho por
+  expressão, curinga, `:param?`) conta como não declarada. Antes do `erro_apos` é observação. O
+  empacotador reprova no mesmo degrau, e a instalação recusa o pacote a partir do `gate_apos`.
 - **Doc no mesmo PR.** Mudou a app → os docs da app.
 - **Telas usam os primitivos de UI** — ver S3.
 - **Permissão usa `nivelApp`/`rolesApp`**, nunca `usuario.tipo` — em app; módulo é da alçada
@@ -512,7 +532,7 @@ achado, porque o comentário é o registro de que a revisão rodou e do que foi 
 
 Estrutura do comentário:
 
-- Uma linha de cabeçalho: `Revisão de app — rodada <N> · head <sha curto> · motor <Codex+Kimi | o que sobrou>`.
+- Uma linha de cabeçalho: `Revisão de app — rodada <N> · head <sha curto> · motor <resumo do quadro de execução: Codex | Codex, com Kimi em <k> lentes | o que sobrou; motor FORA no preflight com modelo e motivo>`.
   É por ela que a rodada seguinte se localiza, e o `<sha>` é o que você **de fato** revisou.
 - **Qual superfície de leitura foi usada**, logo no começo: bundle do SDK instalado (**com a
   versão**, e se ela é a mais nova publicada) ou nenhuma (e então quais lentes de contrato não
@@ -530,14 +550,30 @@ Estrutura do comentário:
 - No fim, o que foi confrontado e passou — **no máximo 10 itens, uma linha cada**. É registro
   do que a revisão cobriu, não um segundo relatório.
 - **Um quadro de execução, obrigatório**, fechando o comentário: uma linha por lente, com
-  motor, tier, esforço, duração e veredito.
+  motor, tier, esforço, duração, volume lido e veredito.
 
-  | Lente | Motor | Tier | Esforço | Duração | Veredito |
-  |---|---|---|---|---|---|
-  | L2 · comportamento removido | Codex | `gpt-5.6-terra` | medium | 2m10s | 0 achados |
-  | contratos · permissoes | Kimi | `kimi-k3` | high | 3m02s | 1 achado |
-  | contratos · contas | Kimi→Codex | `gpt-6-sol` | high | 4m18s | 0 achados |
-  | S3 · UI | Codex | `gpt-5.6-terra` | medium | — | **não executada** (timeout nos dois motores) |
+  | Lente | Motor | Tier | Esforço | Duração | Lido | Veredito |
+  |---|---|---|---|---|---|---|
+  | L2 · comportamento removido | Codex | `gpt-6.1-terra` | medium | 2m10s | 180 KB | 0 achados |
+  | contratos · permissoes | Codex | `gpt-6.1-sol` | high | 3m02s | 410 KB | 1 bloqueante (B2) |
+  | contratos · contas | Codex→Kimi | `kimi-k3.1-pro` | high | 4m18s | 350 KB | 2 observações (O1, O3) |
+  | S3 · UI | Codex | `gpt-6.1-terra` | medium | — | — | **não executada** (timeout nos dois motores) |
+
+  **O veredito cita o id de cada achado que a lente sustentou** (`B2`, `O1`), e o mesmo achado
+  aparece em toda lente que o trouxe. É o que permite medir depois qual lente paga: sem o id, o
+  quadro diz quantos achados houve e não de onde vieram. **Lido** é o `lido_kb=` do
+  `execucao.txt` do motor, já em KB, transcrito como está, sem conversão. É um **piso de leitura
+  por ferramenta**, não o custo total: soma só o que voltou das ferramentas que a lente usou
+  (saída de comando, retorno de ferramenta); briefing, prompt e arquivos que o motor injeta
+  sozinho (`AGENTS.md`) ficam fora, e lente cortada por timeout mede só o que chegou a gravar.
+  Serve para comparar lentes entre si na mesma rodada, não para somar custo. `0` = a lente rodou
+  e nenhuma ferramenta devolveu texto. Com `lido_kb=nd` (não medido, nunca zero), ou sem
+  `execucao.txt` para a linha (fallback para subagente nativo; rodada de conferência sem
+  fan-out, § 8), a coluna leva `—`.
+
+  **A coluna Motor usa a legenda da seção *Como o relatório declara o motor* do motor de revisão, lido acima:**
+  `Codex`, `Kimi` (o preflight já reprovou o Codex), `Codex→Kimi` (falhou na execução e
+  cruzou), `nativo`, `não executada`. É aqui que o cruzamento por lente é registrado.
 
   **Lente não executada aparece nesse quadro com o motivo** — motor indisponível, tempo
   estourado, saída inválida. Sumir do relatório é pior que aparecer como falha: quem lê presume

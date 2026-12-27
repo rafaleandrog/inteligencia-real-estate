@@ -30,7 +30,7 @@ test('criar aplica padrão, automáticas e valida obrigatório, opções e refer
   assert.ok(a.criado_em instanceof Date);
   await assert.rejects(d.criar('itens', { status: 'ativo' }), /obrigatório/);
   await assert.rejects(d.criar('itens', { nome: 'B', status: 'outro' }), /opções/);
-  await assert.rejects(d.criar('itens', { nome: 'B', pai_id: 99 }), /Referência inválida/);
+  await assert.rejects(d.criar('itens', { nome: 'B', pai_id: 99 }), { codigo: 'DADOS_REFERENCIA_INVALIDA', status: 422, campo: 'pai_id', message: /^Erros de referência: / });
   await assert.rejects(d.criar('itens', { nome: 'B', inexistente: 1 }), /Coluna inexistente/);
 });
 
