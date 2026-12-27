@@ -482,7 +482,10 @@ Além do roteiro, estes são padrão em todo alvo:
   escreve `/api/apps/<nome>/…` toma 404. Erro clássico, barato de checar.
 - **Módulo tem dois mounts.** A tela do módulo e o mount direto `/api/modulos/<slug>/*` são da
   alçada **`nucleo`**, com todas as flags concedidas; a app chega ao mesmo handler por
-  `/api/<app>/modulos/<slug>/*`, pelas flags que pediu e que o administrador ligou. Exercitar
+  `/api/<app>/modulos/<slug>/*`, pelas flags que pediu e que o administrador ligou — e se
+  exercita pela rota da app que usa `req.modulos.<slug>.chamar`: chamado de fora, esse mount
+  está em obsolescência (`mount-modulo-por-app`) e responde `404 MODULO_VIA_APP_FECHADO`
+  a partir do degrau de quebra, o que não é defeito a investigar. Exercitar
   módulo pede `nucleo` no QA Principal — sem ela, o mount direto é lacuna (§ 9.3), não 403 a
   investigar.
 - **Permissão de app usa `nivelApp` e `rolesApp`**, nunca `usuario.tipo`. Comportamento que

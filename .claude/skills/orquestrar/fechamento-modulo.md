@@ -9,7 +9,8 @@ primeiro (§ 3).
 ## 1. Merge
 
 A regra é a do núcleo, sem nada próprio daqui: a resposta do dono na preparação do arco
-(`SKILL.md` § 2.4) decide, e o fallback de execução é o da `SKILL.md` § 6.2.
+(`SKILL.md` § 2.4) decide se há merge, e quem o executa — a coordenadora, pelo portão que a
+revisão reporta — está na `SKILL.md` § 6.2.
 
 ## 2. Release
 
@@ -50,8 +51,9 @@ QA pela skill `qa`, pelo `prompt-qa.md` (`SKILL.md` § 7.2), com a linha de mód
 preenchida. **Módulo se exercita sob a alçada `nucleo`:** é ela que abre a tela do módulo e o mount
 direto `/api/modulos/<slug>/…`, e o QA Principal sem ela deixa a tela e o mount como lacuna — peça
 ao dono que a conceda **antes** de disparar. As rotas que as apps consomem
-(`/api/<app>/modulos/<slug>/…`) se exercitam por uma app que dependa do módulo, com as flags que
-ela pediu ligadas.
+(`/api/<app>/modulos/<slug>/…`) se exercitam por uma rota de uma app que dependa do módulo e as
+alcance com `req.modulos.<slug>.chamar`, com as flags que ela pediu ligadas — chamado de fora,
+esse mount está em obsolescência (`mount-modulo-por-app`).
 
 O aviso de "pronto" ao dono diz: os PRs mergeados, a release (tag `-m`), a versão instalada na
 instância de teste (a que a QA confirmou; sem confirmação não há QA completo, então não há aviso de

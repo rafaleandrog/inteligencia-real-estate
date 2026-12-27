@@ -3,11 +3,12 @@
 Dispare com `permission_mode: "acceptEdits"` (em `auto` o classificador bloqueia a maior parte das
 sessões de QA) e com o `environment_id` do **ambiente dedicado de QA** da instância de teste.
 Antes de disparar, confira que não há release de app saindo: release reinicia a instância no meio
-do roteiro. Preencha todo marcador `<...>`. O texto entre as duas réguas é o prompt.
+do roteiro. Preencha todo marcador `<...>`. A primeira linha não pode começar com `/`:
+`create_session` recusa. O texto entre as duas réguas é o prompt.
 
 ---
 
-/qa PR #<n> em <owner/repo>
+Invoque a skill `qa` (ferramenta Skill) com os argumentos `PR #<n> em <owner/repo>`.
 
 Valide **por API** o PR <#n> em `<owner/repo>` (fase <N> do arco da issue #<g>), já mergeado e
 publicado na versão <versão> da app (release <tag>). A instância é a do ambiente desta sessão;

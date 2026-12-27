@@ -19,8 +19,8 @@ Liga **só** quando o usuário pediu rodadas. A unidade é a rodada, e o ciclo �
    combate — só que agora escrevendo no repositório.
    **O briefing de conserto diz o que tem de ser verdade e onde conferir — nunca entrega o texto
    pronto.** Prosa de substituição escrita por quem revisa é o revisor editando por procuração:
-   ela carrega o erro dele para dentro do commit com a assinatura de outro, e num ciclo real
-   quatro das oito regressões nasceram assim. Vai no briefing a **invariante** a satisfazer, a
+   ela carrega o erro dele para dentro do commit com a assinatura de outro. Vai no briefing a
+   **invariante** a satisfazer, a
    **tabela-verdade** quando há estado, e o ponto do código onde o agente confere; a frase quem
    escreve é ele, e o retorno cita a linha que a sustenta.
 3. **Validação e um commit por rodada**, empurrado por você para a branch do PR. Agente não
@@ -54,7 +54,8 @@ E todo achado **novo** de uma rodada N+1 carrega duas coisas no placar, a **orig
 das linhas citadas está no diff do commit de conserto da rodada N — achado que cita várias percorre
 todas, e o primeiro acerto decide o achado inteiro. Ela é **diagnóstico, não gatilho**: mostra se o
 laço está gerando defeito em vez de consumi-lo, e é barata (um `blame` por linha citada). Não conte
-proporção com ela — a seção de critérios de parada explica por que essa conta não funcionava.
+proporção com ela: num ciclo saudável a rodada N+1 revisa exatamente o conserto da rodada N, então
+origem *regressão* é o caso normal, não o sintoma.
 
 **Ponto** é o nome curto da afirmação ou do comportamento em disputa — *"o conjunto de leituras que
 saem sem máscara"*, *"quem responde pela expiração do token"*. Quem escreve é você, no placar, e é
@@ -127,10 +128,8 @@ desfecho é *rodadas esgotadas* e o veredito diz o que ela achou. Limpa, segue p
 ## O passe de fechamento — obrigatório, e é ele que fecha o ciclo
 
 Zerou o bloqueante, **o ciclo ainda não acabou**: antes do veredito vem o passe de fechamento.
-Sem ele o desfecho real era outro — o usuário lia as observações remanescentes, perguntava
-"quais valem endereçar?", e a resposta virava edição **depois** do ciclo: sem rodada, sem lote,
-sem validação e sem registro. O ciclo inteiro existe para que conserto não aconteça assim, e
-estava terminando exatamente assim.
+Sem ele as observações remanescentes viram edição **depois** do ciclo — sem rodada, sem lote,
+sem validação e sem registro —, que é o que o ciclo inteiro existe para impedir.
 
 A liberdade de julgamento da seção anterior vale **durante** as rodadas, onde a pergunta é
 "conserto isto agora ou na próxima?". Aqui não há próxima, a pergunta é outra, e por isso ela
@@ -228,17 +227,6 @@ A **terceira** para. Duas tentativas falharam, e a terceira não é "tenta de no
 — é sinal de que a questão é maior do que o conserto que o ciclo pode fazer sozinho, ou de que o
 diagnóstico está errado. O veredito nomeia o ponto, as três passagens e o que você acha que
 está por baixo.
-
-**Por que não é mais proporção de regressão.** A regra anterior parava quando metade ou mais dos
-achados novos da rodada tinham origem *regressão*. Medido num ciclo de quatro rodadas: disparou na
-rodada 2 (2 de 3) numa rodada em que os dois achados eram texto e vitrine, com conserto óbvio —
-**falso positivo, custou uma parada e uma ida ao usuário**; não disparou na rodada 3 (1 de 3), que
-era justamente onde a coisa já estava girando; e disparou na rodada 4 (2 de 2), onde o que
-realmente justificava parar era uma escolha de escopo — ou seja, *decisão de desenho*, que já tem
-linha própria e vem antes na ordem. Um falso positivo, um falso negativo e um acerto por acidente.
-A proporção mede a coisa errada: num ciclo saudável a rodada N+1 revisa exatamente o conserto da
-rodada N, então origem *regressão* é o caso normal, não o sintoma. O mesmo ciclo, contado por
-ponto, teria parado na rodada 3 — antes do conserto que gerou o defeito da rodada 4.
 
 ## O veredito, e a saída na sessão
 

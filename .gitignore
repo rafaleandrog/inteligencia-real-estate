@@ -50,3 +50,4 @@ modulos/*/frontend/modulo.js
 # dado da planilha, fora do git como migration-csv/ (R2.4) e porque o validate.yml reprova CSV
 # versionado fora de migration/.
 /migracao/
+modulos/*/funcoes/modulo.js
