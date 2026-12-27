@@ -20,7 +20,14 @@ export function moduloImobiliario(req: Request): HelperModuloApp {
   return imob;
 }
 
-/** `GET` no módulo. O erro dele sai com o mesmo status e código, inclusive 5xx, que o `rota()` sozinho viraria 500. */
+/** Código do SDK quando o corpo do erro do módulo não traz um (modulos.md, `chamar`). */
+const CODIGO_GENERICO = 'ERRO_CHAMAR_MODULO';
+
+/**
+ * `GET` no módulo. O erro dele sai com o mesmo status e código, inclusive 5xx,
+ * que o `rota()` sozinho viraria 500. A mensagem só passa em 4xx com código do
+ * contrato: em 5xx ou corpo sem código, o texto pode ser interno do servidor.
+ */
 async function lerModulo(req: Request, caminho: string, query?: OpcoesChamarModulo['query']): Promise<any> {
   const imob = moduloImobiliario(req);
   try {
@@ -28,7 +35,9 @@ async function lerModulo(req: Request, caminho: string, query?: OpcoesChamarModu
   } catch (e) {
     const x = e as { status?: unknown; codigo?: unknown; message?: string };
     if (typeof x?.status !== 'number' || x.status < 400 || x.status > 599) throw e;
-    throw new ErroApp(x.status, typeof x.codigo === 'string' ? x.codigo : 'ERRO_CHAMAR_MODULO', x.message || 'O núcleo não respondeu.');
+    const codigo = typeof x.codigo === 'string' ? x.codigo : CODIGO_GENERICO;
+    const interna = x.status >= 500 || codigo === CODIGO_GENERICO;
+    throw new ErroApp(x.status, codigo, (!interna && x.message) || 'O núcleo não respondeu como esperado.');
   }
 }
 
@@ -40,10 +49,15 @@ function colecaoDaRota(req: Request): string {
   return colecao;
 }
 
-/** Matrícula: só a lista fechada. O resto: só valor simples, para registro aninhado (pessoa, matrícula) não sair junto. */
+const simples = (v: unknown): boolean => v === null || typeof v !== 'object';
+
+/**
+ * Só valor simples sai, para registro aninhado (pessoa, matrícula) não ir junto.
+ * Matrícula: sempre as chaves da lista fechada, com `null` no que não for simples.
+ */
 function projetar(colecao: string, linha: Linha): Linha {
-  if (colecao === 'matriculas') return Object.fromEntries(CAMPOS_MATRICULA.map((c) => [c, linha[c] ?? null]));
-  return Object.fromEntries(Object.entries(linha).filter(([, v]) => v === null || typeof v !== 'object'));
+  if (colecao === 'matriculas') return Object.fromEntries(CAMPOS_MATRICULA.map((c) => [c, simples(linha[c]) ? linha[c] ?? null : null]));
+  return Object.fromEntries(Object.entries(linha).filter(([, v]) => simples(v)));
 }
 
 imobiliario.get('/imobiliario/:colecao', rota(async (req, res) => {
@@ -71,12 +85,12 @@ imobiliario.get('/imobiliario/:colecao', rota(async (req, res) => {
 /**
  * Matrícula por id usa o detalhe do módulo, no servidor, e só a lista fechada
  * sai: `id_legivel` e `confiabilidade` são derivados, que `buscarPorChave` não
- * devolve, e a listagem não filtra por id. Removida segue "não encontrada",
- * como na listagem.
+ * devolve, e a listagem não filtra por id. Registro removido, em qualquer
+ * coleção, segue "não encontrado", como na listagem.
  */
 imobiliario.get('/imobiliario/:colecao/:id', rota(async (req, res) => {
   const colecao = colecaoDaRota(req);
   const registro: Linha | null = await lerModulo(req, `/${colecao}/${idDaRota(req)}`);
-  if (!registro || (colecao === 'matriculas' && registro.removido_em)) throw naoEncontrado();
+  if (!registro || registro.removido_em) throw naoEncontrado();
   res.json(projetar(colecao, registro));
 }));

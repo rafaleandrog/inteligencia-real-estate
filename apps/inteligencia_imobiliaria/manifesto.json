@@ -100,7 +100,7 @@
     "imobiliario_listar": {
       "rota": "GET /imobiliario/:colecao",
       "categoria": "imobiliario",
-      "descricao": "Lista registros vivos de uma coleção do cadastro imobiliário da instância, uma página por vez, com busca por texto e filtro por id. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Recusa coleção ou filtro fora dos aceitos (400), leitura da entidade não liberada pelo admin (403) e módulo imobiliário ausente (503).",
+      "descricao": "Lista registros vivos de uma coleção do cadastro imobiliário da instância, uma página por vez, com busca por texto e filtro por id. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Objeto ou lista aninhada (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Recusa coleção ou filtro fora dos aceitos (400), leitura da entidade não liberada pelo admin (403) e módulo imobiliário ausente (503).",
       "campos": {
         "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
         "busca": { "tipo": "texto", "descricao": "Texto procurado no nome ou identificador; em matriculas, no número, CRI ou UF. Não ignora acento." },
@@ -115,7 +115,7 @@
     "imobiliario_ler": {
       "rota": "GET /imobiliario/:colecao/:id",
       "categoria": "imobiliario",
-      "descricao": "Lê um registro do cadastro imobiliário da instância pelo id, por exemplo o lote ou a matrícula de um vínculo. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Recusa coleção fora das aceitas (400), leitura não liberada pelo admin (403), registro que não existe (404) e módulo imobiliário ausente (503).",
+      "descricao": "Lê um registro do cadastro imobiliário da instância pelo id, por exemplo o lote ou a matrícula de um vínculo. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Objeto ou lista aninhada (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Recusa coleção fora das aceitas (400), leitura não liberada pelo admin (403), registro que não existe ou foi removido (404) e módulo imobiliário ausente (503).",
       "campos": {
         "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
         "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro na coleção." }

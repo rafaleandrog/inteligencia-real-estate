@@ -1,13 +1,13 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { rotas } from '../backend/rotas';
 import { esquecerSemente } from '../backend/semente';
 import { OBJETOS_ATIVOS } from '../backend/atributos/catalogo';
 import { OBJETOS, OBJETO_TIPOS } from '../comum/objetos';
-import { CAMPOS_MATRICULA, POR_PAGINA_NUCLEO } from '../comum/imobiliario';
-import { CACHE_NUCLEO_MS, criarClienteNucleo } from '../comum/nucleo-cliente';
+import { COLECOES_NUCLEO, POR_PAGINA_NUCLEO } from '../comum/imobiliario';
+import { CACHE_NUCLEO_MS, criarClienteNucleo, nucleo } from '../comum/nucleo-cliente';
 import { DadosFalsos, PERFIS, RAIZ_APP, rotasRegistradas, servidor } from './infra';
 import { ArquivosFalsos, aba, csvDaAba } from './arquivos-falsos';
 
@@ -15,10 +15,12 @@ beforeEach(() => esquecerSemente());
 
 const QUADRADO = { type: 'Polygon', coordinates: [[[-47.9, -15.8], [-47.8, -15.8], [-47.8, -15.7], [-47.9, -15.7], [-47.9, -15.8]]] };
 
-function arquivosTs(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? arquivosTs(p) : p.endsWith('.ts') ? [p] : [];
+/** Código-fonte sob `dir`, em caminho relativo à app; sem o `frontend/index.js`, que é saída do build. */
+function arquivosFonte(dir: string): string[] {
+  return readdirSync(join(RAIZ_APP, dir)).flatMap((n) => {
+    const p = `${dir}/${n}`;
+    if (statSync(join(RAIZ_APP, p)).isDirectory()) return arquivosFonte(p);
+    return /\.[cm]?[jt]sx?$/.test(n) && p !== 'frontend/index.js' ? [p] : [];
   });
 }
 
@@ -110,16 +112,40 @@ test('cliente do núcleo: coleção fora da allowlist não sai da tela', async (
 });
 
 test('nenhum arquivo do frontend ou de comum/ chama o módulo pelo navegador (D-140)', () => {
-  const proibido = /\.\s*modulo\s*\(|\/modulos\/|imobiliario-[a-z]/;
-  for (const ruim of ["urbiVerso.modulo('imobiliario', '/lotes')", 'uv().modulo(slug, x)', "uv().api('/modulos/imobiliario/lotes')", '`/modulos/${slug}/lotes`']) assert.match(ruim, proibido);
-  const arquivos = [...arquivosTs(join(RAIZ_APP, 'frontend')), ...arquivosTs(join(RAIZ_APP, 'comum'))];
-  assert.ok(arquivos.length > 20);
-  assert.deepEqual(arquivos.filter((f) => proibido.test(readFileSync(f, 'utf8'))).map((f) => relative(RAIZ_APP, f)), []);
+  const proibido = /\.\s*modulo\s*[<(]|\/modulos\/|imobiliario-[a-z]/;
+  for (const ruim of ["urbiVerso.modulo('imobiliario', '/lotes')", 'uv().modulo(slug, x)', "urbiVerso.modulo<Lote[]>('imobiliario', '/lotes')", "uv().api('/modulos/imobiliario/lotes')", '`/modulos/${slug}/lotes`']) assert.match(ruim, proibido);
+  const arquivos = [...arquivosFonte('frontend'), ...arquivosFonte('comum')];
+  for (const lido of ['frontend/index.ts', 'comum/nucleo-cliente.ts', 'comum/site/format.js']) assert.ok(arquivos.includes(lido), lido);
+  assert.ok(!arquivos.includes('frontend/index.js'));
+  assert.deepEqual(arquivos.filter((f) => proibido.test(readFileSync(join(RAIZ_APP, f), 'utf8'))), []);
+});
+
+test('nucleo(), o cliente padrão da tela, chama as rotas /imobiliario/... da app', async () => {
+  const g = globalThis as { urbiVerso?: unknown };
+  const chamadas: string[] = [];
+  g.urbiVerso = {
+    api: async (caminho: string) => {
+      chamadas.push(caminho);
+      return /\/\d+$/.test(caminho) ? { id: 5 } : { dados: [{ id: 5 }] };
+    },
+  };
+  try {
+    assert.equal((await nucleo().ler('lotes', 5)).registro?.id, 5);
+    assert.equal((await nucleo().listar('matriculas')).linhas.length, 1);
+    assert.deepEqual(chamadas, ['/imobiliario/lotes/5', `/imobiliario/matriculas?pagina=1&por_pagina=${POR_PAGINA_NUCLEO}`]);
+  } finally {
+    nucleo().limpar();
+    delete g.urbiVerso;
+  }
 });
 
 // ------------------------------------------------------------ rotas /imobiliario
 
+/** Escrita aqui, e não importada: mudar a lista no código tem de reprovar. */
+const CAMPOS_QUE_SAEM = ['id', 'id_legivel', 'numero', 'cri', 'uf', 'status', 'area', 'confiabilidade'].sort();
+
 const SIGILOSOS = {
+  data_emissao_certidao: 'SEGREDO', certidao_atualizada_em: 'SEGREDO',
   texto_completo_certidao: 'SEGREDO', proprietarios_certidao: [{ nome: 'SEGREDO' }], onus_certidao: ['SEGREDO'],
   proprietarios: { origem: 'certidao', itens: [{ nome: 'SEGREDO', cpf: 'SEGREDO' }] }, url_externa_certidao: 'SEGREDO', numero_ultimo_ato: 'SEGREDO', removido_em: null,
 };
@@ -183,18 +209,34 @@ test('nenhum campo de matrícula fora da lista fechada sai, nem registro aninhad
     }
     const [lista, uma, , lote] = respostas;
     assert.equal(lista.corpo.dados.length, 3);
-    for (const m of [...lista.corpo.dados, uma.corpo]) assert.deepEqual(Object.keys(m).sort(), [...CAMPOS_MATRICULA].sort());
+    for (const m of [...lista.corpo.dados, uma.corpo]) assert.deepEqual(Object.keys(m).sort(), CAMPOS_QUE_SAEM);
     assert.deepEqual(lote.corpo, { id: 1, id_legivel: 'QD A LT 1', parcelamento_id: 7, area_efetiva: 250, conjunto: null });
   } finally {
     await s.fechar();
   }
 });
 
-test('matrícula na lixeira do núcleo segue "não encontrada"', async () => {
+test('campo da lista fechada que venha como objeto ou lista sai null, com a chave mantida', async () => {
+  const torta = { id: 1, id_legivel: 'Mat. 1', numero: 1, cri: { nome: 'SEGREDO' }, uf: 'DF', status: ['SEGREDO'], area: '250.00', confiabilidade: 'alta' };
+  const modulos = { imobiliario: { chamar: async (_m: string, caminho: string) => (caminho === '/matriculas' ? { dados: [torta], total: 1 } : torta) } };
+  const s = await servidor(rotas, new DadosFalsos(), { modulos });
+  try {
+    const uma = (await s.chamar('GET', '/imobiliario/matriculas/1', undefined, PERFIS.leitura)).corpo;
+    const lista = (await s.chamar('GET', '/imobiliario/matriculas', undefined, PERFIS.leitura)).corpo;
+    for (const m of [uma, lista.dados[0]]) assert.deepEqual(m, { ...torta, cri: null, status: null });
+  } finally {
+    await s.fechar();
+  }
+});
+
+test('registro na lixeira do núcleo segue "não encontrado", em qualquer coleção', async () => {
   const modulos = { imobiliario: { chamar: async () => ({ id: 1, numero: 1, removido_em: '2026-12-01T00:00:00Z' }) } };
   const s = await servidor(rotas, new DadosFalsos(), { modulos });
   try {
-    assert.equal((await clienteSobre(s).ler('matriculas', 1)).estado, 'nao_encontrado');
+    for (const colecao of COLECOES_NUCLEO) {
+      assert.equal((await s.chamar('GET', `/imobiliario/${colecao}/1`, undefined, PERFIS.leitura)).status, 404, colecao);
+      assert.equal((await clienteSobre(s).ler(colecao, 1)).estado, 'nao_encontrado', colecao);
+    }
   } finally {
     await s.fechar();
   }
@@ -244,6 +286,30 @@ test('erro do módulo chega à tela: 403 de flag vira "sem permissão", 5xx e m�
       const c = clienteSobre(s);
       assert.equal((await c.ler('matriculas', 1)).estado, estado);
       assert.equal((await c.listar('lotes')).erro?.estado, estado);
+    } finally {
+      await s.fechar();
+    }
+  }
+});
+
+test('mensagem do módulo não sai em 5xx nem com o código genérico; nos demais 4xx, passa', async () => {
+  const casos: [Record<string, unknown>, string, boolean][] = [
+    [{ status: 500, codigo: 'ERRO_INTERNO' }, 'ERRO_INTERNO', false],
+    [{ status: 502, codigo: 'MODULO_RESPOSTA_NAO_JSON' }, 'MODULO_RESPOSTA_NAO_JSON', false],
+    [{ status: 404, codigo: 'ERRO_CHAMAR_MODULO' }, 'ERRO_CHAMAR_MODULO', false],
+    [{ status: 400 }, 'ERRO_CHAMAR_MODULO', false],
+    [{ status: 403, codigo: 'NUCLEO_FLAG_DESLIGADA' }, 'NUCLEO_FLAG_DESLIGADA', true],
+  ];
+  for (const [erro, codigo, passa] of casos) {
+    const s = await servidor(rotas, new DadosFalsos(), { modulos: imobiliarioFalso(3, { ...erro, message: 'MARCADOR' }).modulos });
+    try {
+      for (const caminho of ['/imobiliario/lotes', '/imobiliario/lotes/1']) {
+        const r = await s.chamar('GET', caminho, undefined, PERFIS.leitura);
+        assert.equal(r.status, erro.status);
+        assert.equal(r.corpo.codigo, codigo);
+        assert.equal(r.texto.includes('MARCADOR'), passa, r.texto);
+        assert.ok(r.corpo.mensagem);
+      }
     } finally {
       await s.fechar();
     }

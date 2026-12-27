@@ -103,8 +103,10 @@ repositório; o recorte da primeira versão, em `docs/MVP_PROPOSTA.md`.
   lotes; `matricula_id` em glebas; `incorporacao_id` e `matricula_id` em unidades;
   `setor_habitacional_id` em parcelamentos; outro responde `400 FILTRO_INVALIDO`. Matrícula traz só
   `id`, `id_legivel`, `numero`, `cri`, `uf`, `status`, `area` e `confiabilidade`: certidão e
-  proprietário não saem do servidor. Leitura não liberada, `403 NUCLEO_FLAG_*`; sem o módulo,
-  `503 NUCLEO_INDISPONIVEL`. As duas rotas são ferramentas MCP da app, na categoria `imobiliario`.
+  proprietário não saem do servidor. Em toda coleção, objeto ou lista aninhada na resposta do
+  módulo (pessoas, matrícula ligada) não sai: a falta não quer dizer que o registro não tenha. Por
+  id, registro que não existe ou foi removido responde `404`. Leitura não liberada,
+  `403 NUCLEO_FLAG_*`; sem o módulo, `503 NUCLEO_INDISPONIVEL`. As duas rotas são ferramentas MCP da app, na categoria `imobiliario`.
 - Estudos: `GET /estudos?tipo&estagio&responsavel=<id|eu>&q&atr_*&pagina&formato=csv` (área
   própria fora da lista e do `total` para quem não a lê), `GET /estudos/:id` e `/:id/historico`
   (área que o usuário não lê responde `404`), `POST /estudos` (`geometria`, ou `latitude` e
