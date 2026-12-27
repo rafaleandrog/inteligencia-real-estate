@@ -1,7 +1,8 @@
 /**
  * Guarda do bloco `rotas` do manifesto (mcp.md, "Rotas próprias das apps"):
  * o router real e a declaração batem nos dois sentidos, nenhum endereço passa
- * do teto de ferramentas e todo parâmetro de caminho é campo obrigatório.
+ * do teto de ferramentas e todo parâmetro de caminho é campo
+ * obrigatório, escalar e não anulável.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,13 +53,13 @@ test('nenhum endereço MCP passa do teto de ferramentas', () => {
   assert.deepEqual([...porEndereco].filter(([, n]) => n > TETO), []);
 });
 
-test('parâmetro do caminho é campo obrigatório e escalar da ferramenta', () => {
+test('parâmetro do caminho é campo obrigatório, escalar e não anulável', () => {
   const faltas = ferramentas.flatMap(([nome, d]) =>
     [...d.rota.matchAll(/:([A-Za-z_]+)/g)]
       .map((m) => m[1])
       .filter((p) => {
         const campo = d.campos?.[p];
-        return !campo?.obrigatorio || ['lista', 'objeto', 'livre'].includes(campo.tipo);
+        return !campo?.obrigatorio || campo.anulavel || ['lista', 'objeto', 'livre'].includes(campo.tipo);
       })
       .map((p) => `${nome}: ${p}`),
   );
@@ -74,7 +75,10 @@ const TABELA_DO_CADASTRO: Record<string, string> = {
 /**
  * Colunas obrigatórias que o `*_criar` aceita `null`, porque a preparação do
  * handler põe um valor no lugar (`??`, `??=` ou `!== false`) antes de gravar.
- * Fora da lista, o `null` vai ao banco ou a rota recusa.
+ * Fora da lista, o `null` vai ao banco ou a rota recusa, com uma exceção: a
+ * `precisao_coordenada` de `anuncios_criar`. Sem coordenada, a preparação grava
+ * a do ponto da localidade por cima do `null`; com coordenada, o `null` vai ao
+ * banco. Por isso o campo não é anulável nem entra na lista.
  */
 const NULL_SUBSTITUIDO_AO_CRIAR: Record<string, string[]> = {
   anuncios_criar: ['status', 'localidade_texto', 'confianca', 'qualidade', 'observado_em'],
@@ -104,7 +108,7 @@ test('campos de criar e editar da fábrica são os das DEF_* e os de controle', 
   const defs = { anuncios: DEF_ANUNCIOS, lancamentos: DEF_LANCAMENTOS, ancoras: DEF_ANCORAS, fontes: DEF_FONTES };
   for (const [nome, def] of Object.entries(defs)) {
     for (const [acao, doHandler, controle] of [['criar', def.camposCriar, []], ['editar', def.camposEditar, ['id', 'versao', 'motivo']]] as const) {
-      const campos = Object.keys(manifesto.rotas[`${nome}_${acao}`].campos ?? {}).filter((c) => c !== 'cidade');
+      const campos = Object.keys(manifesto.rotas[`${nome}_${acao}`].campos ?? {});
       assert.deepEqual(campos.sort(), [...doHandler, ...controle].sort(), `${nome}_${acao}`);
     }
   }

@@ -127,7 +127,7 @@
     },
     "localidades_listar": {
       "rota": "GET /localidades",
-      "descricao": "Lista as localidades da cidade (RAs, submercados, bairros, municípios), por nome, com o perfil mais recente e o contorno vigente de cada uma. Só consulta. É onde se acha o localidade_id e o código usados nas outras ferramentas.",
+      "descricao": "Lista as localidades da cidade (RAs, submercados, bairros, municípios), por nome. No JSON, cada uma traz em perfil o perfil do ano mais recente e em contorno_id só o id do contorno de RA ativo, ou null; a geometria sai de contornos_ler, na categoria mapa. O CSV não traz perfil nem contorno. Só consulta. É onde se acha o localidade_id e o código usados nas outras ferramentas.",
       "arquivo": { "sentido": "leitura", "tamanho_maximo": 33554432},
       "campos": {
         "cidade": { "tipo": "texto", "descricao": "Slug da cidade (dados_listar na tabela cidades). Opcional com uma cidade ativa só; com mais de uma, obrigatório." },
@@ -249,7 +249,7 @@
     "contornos_editar": {
       "rota": "PATCH /contornos/:id",
       "categoria": "mapa",
-      "descricao": "Edita um contorno (nome, categoria, estilo, status, vigência ou a própria geometria); o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin (403). Recusa versão desatualizada (409).",
+      "descricao": "Edita um contorno (nome, categoria, estilo, status, vigência ou a própria geometria); o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin (403). Recusa versão desatualizada (409) e geometria igual à de outro contorno fora da lixeira com o mesmo tipo e código de entidade (409).",
       "campos": {
         "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
         "nome": { "tipo": "texto" },
@@ -387,7 +387,7 @@
     "importacoes_desfazer": {
       "rota": "POST /importacoes/:id/desfazer",
       "categoria": "operacao",
-      "descricao": "Desfaz uma importação aplicada ou que falhou no meio: as linhas que ela criou e ninguém editou vão para a lixeira. São apagados de vez, sem lixeira: IVV (mensal e por localidade), FipeZap, PDAD (observações e mapa de figuras), procedências (fontes e notas), células da grade, métricas por célula e valores de atributo. Linhas atualizadas não voltam ao valor anterior. Não se refaz. Só o admin da app (403). Recusa importação em outra situação (409).",
+      "descricao": "Desfaz uma importação aplicada ou que falhou no meio; não se refaz. As linhas que ela criou e ninguém alterou vão para a lixeira. Somem de vez: IVV (mensal e por localidade), FipeZap, PDAD (observações e mapa de figuras), procedências, valores de atributo, métricas por célula e células da grade. Célula apagada leva todas as métricas dela, até as de outra importação ou alteradas, e o relatório devolvido não as lista. Se a importação falhou no meio, somem também as linhas dessas tabelas alteradas depois, menos valores de atributo. Linhas que ela só atualizou não voltam ao valor anterior. Só o admin da app (403). Recusa em outra situação (409).",
       "destrutiva": true,
       "campos": {
         "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
@@ -494,10 +494,10 @@
       "rota": "POST /anuncios",
       "descricao": "Cria um anúncio imobiliário. Exige o papel curador ou o admin da app (403). Para criar sem coordenada, omita latitude e longitude: vale o ponto de referência da localidade, marcado como aproximado; se ela não tiver esse ponto, recusa (422) e é preciso informar a coordenada. Recusa também campo obrigatório ausente, só uma das coordenadas, URL que não é http/https, localidade ou fonte inexistente (422) e anúncio repetido, pela URL ou pelo id_externo na mesma fonte (409).",
       "campos": {
-        "fonte_id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Id da fonte (portal), de fontes_listar." },
+        "fonte_id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Id da fonte (portal), de fontes_listar, que não está na raiz: fica na categoria operacao (ou em tudo). Sem ela, copie o fonte_id de um anúncio do mesmo portal em anuncios_listar." },
         "tipo_transacao": { "tipo": "texto", "obrigatorio": true, "descricao": "venda, locacao." },
         "titulo": { "tipo": "texto", "obrigatorio": true },
-        "url_fonte": { "tipo": "texto", "obrigatorio": true },
+        "url_fonte": { "tipo": "texto", "obrigatorio": true, "descricao": "Só http ou https. É gravada sem o que vem depois de ? ou #: links que só diferem nessa parte contam como o mesmo anúncio (409). Se o código do anúncio estiver ali, guarde-o em id_externo." },
         "id_externo": { "tipo": "texto", "anulavel": true },
         "codigo_portal": { "tipo": "texto", "anulavel": true },
         "status": { "tipo": "texto", "anulavel": true, "descricao": "ativo, inativo." },
@@ -528,13 +528,13 @@
     },
     "anuncios_editar": {
       "rota": "PATCH /anuncios/:id",
-      "descricao": "Edita um anúncio imobiliário; o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404) e versão desatualizada (409).",
+      "descricao": "Edita um anúncio imobiliário; o valor anterior fica no histórico. Envie só o que muda, mais a versao. Exige o papel curador ou o admin da app (403). Recusa valor inválido (422), registro na lixeira (404), versão desatualizada (409) e URL, ou id_externo na mesma fonte, que outro anúncio fora da lixeira já usa (409).",
       "campos": {
         "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro." },
-        "fonte_id": { "tipo": "inteiro", "descricao": "Id da fonte (portal), de fontes_listar." },
+        "fonte_id": { "tipo": "inteiro", "descricao": "Id da fonte (portal), de fontes_listar, que não está na raiz: fica na categoria operacao (ou em tudo). Sem ela, copie o fonte_id de um anúncio do mesmo portal em anuncios_listar." },
         "tipo_transacao": { "tipo": "texto", "descricao": "venda, locacao." },
         "titulo": { "tipo": "texto" },
-        "url_fonte": { "tipo": "texto" },
+        "url_fonte": { "tipo": "texto", "descricao": "Só http ou https. É gravada sem o que vem depois de ? ou #: links que só diferem nessa parte contam como o mesmo anúncio (409). Se o código do anúncio estiver ali, guarde-o em id_externo." },
         "id_externo": { "tipo": "texto", "anulavel": true },
         "codigo_portal": { "tipo": "texto", "anulavel": true },
         "status": { "tipo": "texto", "descricao": "ativo, inativo." },
@@ -958,7 +958,7 @@
         "tipo_valor": { "tipo": "texto", "obrigatorio": true, "descricao": "numero, texto, data, booleano ou opcao. Não muda depois de ter valor." },
         "aplica_a": { "tipo": "lista", "item": { "tipo": "texto" }, "descricao": "Onde o atributo vale: anuncio, lancamento, ancora, contorno ou area_estudo, entre outros tipos.", "obrigatorio": true },
         "unidade": { "tipo": "texto", "anulavel": true, "descricao": "Obrigatória em numero: m2, brl, brl_m2, frac, un, m, km, ha, anos ou dias." },
-        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Opção não sai da lista: marque ativo false." },
+        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Sem ativo, a opção nasce ativa. Depois de criada, opção não sai da lista: só se inativa." },
         "grupo": { "tipo": "texto", "anulavel": true, "descricao": "Grupo na ficha." },
         "descricao": { "tipo": "texto", "anulavel": true, "descricao": "O que medir e como." },
         "ativo": { "tipo": "booleano", "anulavel": true }
@@ -975,7 +975,7 @@
         "tipo_valor": { "tipo": "texto", "descricao": "numero, texto, data, booleano ou opcao. Não muda depois de ter valor." },
         "aplica_a": { "tipo": "lista", "item": { "tipo": "texto" }, "descricao": "Onde o atributo vale: anuncio, lancamento, ancora, contorno ou area_estudo, entre outros tipos." },
         "unidade": { "tipo": "texto", "anulavel": true, "descricao": "Obrigatória em numero: m2, brl, brl_m2, frac, un, m, km, ha, anos ou dias." },
-        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Opção não sai da lista: marque ativo false." },
+        "opcoes": { "tipo": "livre", "descricao": "Só em tipo_valor \"opcao\": lista de { \"valor\", \"rotulo\", \"ativo\" }; null nos outros tipos. Substitui a lista inteira: envie todas as opções, também as que não mudam. Opção não sai da lista: marque ativo false. Sem ativo, a opção fica ativa, mesmo que estivesse inativa." },
         "grupo": { "tipo": "texto", "anulavel": true, "descricao": "Grupo na ficha." },
         "descricao": { "tipo": "texto", "anulavel": true, "descricao": "O que medir e como." },
         "ativo": { "tipo": "booleano" },
@@ -1186,9 +1186,9 @@
         "notas": { "tipo": "texto", "anulavel": true },
         "responsavel_id": { "tipo": "inteiro", "anulavel": true, "descricao": "Id do usuário." },
         "localidade_id": { "tipo": "inteiro", "anulavel": true },
-        "geometria": { "tipo": "livre", "descricao": "GeoJSON Point, Polygon ou MultiPolygon em EPSG:4326." },
-        "latitude": { "tipo": "decimal", "descricao": "Com longitude, cria um ponto, se não houver geometria." },
-        "longitude": { "tipo": "decimal" },
+        "geometria": { "tipo": "livre", "descricao": "GeoJSON Point, Polygon ou MultiPolygon em EPSG:4326. Substitui a geometria gravada e recalcula centro e área; localidade_id não muda junto." },
+        "latitude": { "tipo": "decimal", "descricao": "Com longitude, troca a geometria gravada por um ponto, mesmo que seja um polígono. Ignorada, sem aviso, se vier sem longitude ou junto com geometria." },
+        "longitude": { "tipo": "decimal", "descricao": "Sempre junto com latitude; sozinha é ignorada, sem aviso." },
         "versao": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Versão que a leitura do registro devolveu. Se outra pessoa salvou depois, a rota recusa (409)." }
       }
     },
@@ -1283,7 +1283,7 @@
     "fipezap_serie": {
       "rota": "GET /mercado/fipezap",
       "categoria": "mercado",
-      "descricao": "Preço médio anunciado por m² (FipeZap) de venda e locação: total do DF em total, por localidade em localidade e os gráficos do DF em graficos_df. É preço de anúncio, não de transação. Só consulta. Os filtros valem para total e localidade; graficos_df só obedece a de, ate e cidade.",
+      "descricao": "Preço médio anunciado por m² (FipeZap) de venda e locação: total do DF em total, por localidade em localidade e os gráficos do DF em graficos_df. É preço de anúncio, não de transação. Yield, variação e diferença contra o DF saem em fração, também nos campos _pct e nos gráficos de yield: 0.05 é 5%. Só consulta. Os filtros valem para total e localidade; graficos_df só obedece a de, ate e cidade.",
       "campos": {
         "segmento": { "tipo": "texto", "descricao": "residencial ou comercial. Sem o campo, os dois." },
         "tipo_transacao": { "tipo": "texto", "descricao": "venda ou locacao. Sem o campo, os dois." },
@@ -1306,7 +1306,7 @@
     "fipezap_pareado": {
       "rota": "GET /mercado/fipezap/pareado",
       "categoria": "mercado",
-      "descricao": "Compara venda e locação do mesmo mês numa localidade, com o yield e o ranking do último mês. Só consulta. Recusa sem localidade (400).",
+      "descricao": "Compara venda e locação do mesmo mês numa localidade, com o yield e o ranking do último mês. yield_anual, diff_venda e diff_locacao (diferença contra o DF) saem em fração: 0.05 é 5%. Só consulta. Recusa sem localidade (400).",
       "campos": {
         "localidade": { "tipo": "texto", "obrigatorio": true, "descricao": "Nome da localidade na fonte (fipezap_localidades)." },
         "segmento": { "tipo": "texto", "descricao": "residencial (padrão) ou comercial." },
@@ -1330,7 +1330,7 @@
     "diagnostico_perfil": {
       "rota": "GET /diagnostico/perfil",
       "categoria": "diagnostico",
-      "descricao": "Perfil socioeconômico (PDAD) de uma localidade ou da média de todas, por tema. Só consulta. Recusa ano sem PDAD (404) e tema desconhecido (400).",
+      "descricao": "Perfil socioeconômico (PDAD) de uma localidade ou do conjunto de todas, por tema. Em \"todas\", cada percentual dos cartoes é a média simples entre as localidades que o publicaram; em kpis, população e domicílios são a soma delas, e moradores por domicílio, uma soma dividida pela outra. Só consulta. Recusa ano sem PDAD (404) e tema desconhecido (400).",
       "campos": {
         "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
         "localidade": { "tipo": "texto", "descricao": "Código da localidade (ex.: RA_01) ou \"todas\" (padrão)." },
@@ -1344,7 +1344,7 @@
       "descricao": "As linhas publicadas de um indicador da PDAD numa localidade. Só consulta. Recusa sem localidade ou indicador (400).",
       "campos": {
         "localidade": { "tipo": "texto", "obrigatorio": true, "descricao": "Código da localidade (ex.: RA_01)." },
-        "indicador": { "tipo": "texto", "obrigatorio": true, "descricao": "Chave do indicador (diagnostico_catalogo)." },
+        "indicador": { "tipo": "texto", "obrigatorio": true, "descricao": "Campo key da lista indicadores de diagnostico_catalogo. Chave desconhecida volta vazia, sem recusa." },
         "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
         "cidade": { "tipo": "texto", "descricao": "Slug da cidade. Opcional com uma cidade ativa só; com mais de uma, obrigatório: se não souber o slug, pergunte ao usuário." }
       }
@@ -1362,11 +1362,11 @@
     "diagnostico_comparar": {
       "rota": "GET /diagnostico/comparar",
       "categoria": "diagnostico",
-      "descricao": "Compara de 2 a 6 localidades nos indicadores de um kit ou em até 4 escolhidos. Só consulta. Recusa quantidade fora disso (400).",
+      "descricao": "Compara de 2 a 6 localidades nos indicadores de um kit ou em até 4 escolhidos. Só consulta. Recusa quantidade fora disso ou kit desconhecido (400). Local de compras (chave shopping) volta sempre vazio aqui, mesmo com dado publicado: leia uma localidade por vez em diagnostico_perfil (tema economia, em grupos) ou diagnostico_detalhe.",
       "campos": {
         "localidades": { "tipo": "texto", "obrigatorio": true, "descricao": "Códigos separados por vírgula, de 2 a 6." },
         "kit": { "tipo": "texto", "descricao": "imob, perfil ou infra." },
-        "indicadores": { "tipo": "texto", "descricao": "Sem kit: de 1 a 4 chaves separadas por vírgula." },
+        "indicadores": { "tipo": "texto", "descricao": "Sem kit: de 1 a 4 chaves separadas por vírgula, do campo key da lista indicadores de diagnostico_catalogo, menos shopping. Os ids da lista ranking nem sempre servem: pea e health aqui são peaSituation e healthPlan. Chave desconhecida volta vazia, sem recusa." },
         "ano": { "tipo": "inteiro", "descricao": "Ano da PDAD (diagnostico_anos). Sem o campo, o de maior cobertura." },
         "cidade": { "tipo": "texto", "descricao": "Slug da cidade. Opcional com uma cidade ativa só; com mais de uma, obrigatório: se não souber o slug, pergunte ao usuário." }
       }

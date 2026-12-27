@@ -69,8 +69,8 @@ Ele consegue:
   de anúncios, lançamentos, âncoras, fontes, localidades, contornos, áreas de estudo e achados de
   qualidade;
 - **criar e corrigir**, com o papel de sempre: anúncios, lançamentos, âncoras, fontes, localidades,
-  contornos, atributos e seus valores, vínculos e áreas de estudo, e mandar para a lixeira ou
-  restaurar o que a tela também permite;
+  contornos, atributos e seus valores, vínculos e áreas de estudo. Tirando localidades e valores
+  de atributo, também manda para a lixeira e restaura (contorno e vínculo a tela não restaura);
 - **conduzir** uma importação CSV já enviada pela tela (refazer a prévia, aplicar, cancelar e, para o
   admin, desfazer) e resolver achados.
 
