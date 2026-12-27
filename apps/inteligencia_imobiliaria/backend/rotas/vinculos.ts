@@ -4,6 +4,7 @@ import { COMBINACOES, ENTIDADES_NUCLEO, SUBTIPOS_IMOVEL, tabelaNucleo, type Enti
 import { objetoAtivo, tabelaDoObjeto } from '../atributos/catalogo';
 import { areaComAcesso, areasOcultas, exigirAcessoArea } from './acesso-objeto';
 import { ErroApp, exigirPapel, idDaRota, naoEncontrado, paginacao, rota, textoQuery, usuarioId } from './comum';
+import { moduloImobiliario } from './imobiliario';
 import { criarCadastro, editarCadastro, escolher, historico, removerCadastro, restaurarCadastro } from './cadastro-comum';
 
 type Linha = Record<string, any>;
@@ -17,8 +18,7 @@ export const vinculos: Router = Router();
  * (`403 NUCLEO_FLAG_*`), que o `rota()` repassa com status e código.
  */
 async function conferirNoNucleo(req: Request, entidade: EntidadeNucleo, subtipo: SubtipoImovel | null, nucleoId: number): Promise<void> {
-  const imob = req.modulos?.imobiliario;
-  if (!imob) throw new ErroApp(503, 'NUCLEO_INDISPONIVEL', 'O módulo imobiliário não está disponível nesta instância.', ['Peça ao admin para instalar o módulo e ligar as flags de leitura da app.']);
+  const imob = moduloImobiliario(req);
   const tabela = tabelaNucleo(entidade, subtipo)!;
   const { achados } = await imob.buscarPorChave(tabela, ['id'], [{ id: nucleoId }]);
   const achou = [...achados.values()].some((r) => Number(r.id) === nucleoId);

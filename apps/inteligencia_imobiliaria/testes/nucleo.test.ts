@@ -6,8 +6,9 @@ import { rotas } from '../backend/rotas';
 import { esquecerSemente } from '../backend/semente';
 import { OBJETOS_ATIVOS } from '../backend/atributos/catalogo';
 import { OBJETOS, OBJETO_TIPOS } from '../comum/objetos';
-import { CACHE_NUCLEO_MS, criarClienteNucleo, POR_PAGINA_NUCLEO } from '../comum/nucleo-cliente';
-import { DadosFalsos, PERFIS, RAIZ_APP, servidor } from './infra';
+import { CAMPOS_MATRICULA, POR_PAGINA_NUCLEO } from '../comum/imobiliario';
+import { CACHE_NUCLEO_MS, criarClienteNucleo } from '../comum/nucleo-cliente';
+import { DadosFalsos, PERFIS, RAIZ_APP, rotasRegistradas, servidor } from './infra';
 import { ArquivosFalsos, aba, csvDaAba } from './arquivos-falsos';
 
 beforeEach(() => esquecerSemente());
@@ -37,7 +38,7 @@ function nucleoSimulado(total: number, opcoes: { ignoraFiltro?: boolean; erro?: 
       if (!l) throw Object.assign(new Error('nao'), { status: 404, codigo: 'NAO_ENCONTRADO' });
       return l;
     }
-    let base: any[] = rota === '/matriculas' ? [{ id: 9, numero: 4808, cri: 2, uf: 'DF', confiabilidade: 'alta', id_legivel: 'Mat. 4808 — 2° CRI/DF' }] : lotes;
+    let base: any[] = lotes;
     const pid = q.get('parcelamento_id');
     if (pid && !opcoes.ignoraFiltro) base = base.filter((l) => String(l.parcelamento_id) === pid);
     const pagina = Number(q.get('pagina'));
@@ -100,25 +101,161 @@ test('cliente do núcleo: 403 de flag vira sem_permissao com a mensagem do banne
   assert.equal((await c.ler('lotes', 2)).registro?.id, 2);
 });
 
-test('cliente do núcleo: matrícula só pela listagem; nunca /pessoas, detalhe de matrícula, transações ou bbox', async () => {
+test('cliente do núcleo: coleção fora da allowlist não sai da tela', async () => {
   const n = nucleoSimulado(3);
   const c = criarClienteNucleo(n.chamar);
-  const m = await c.ler('matriculas', 9);
-  assert.equal(m.registro?.confiabilidade, 'alta');
-  assert.ok(n.chamadas.every((p) => p.startsWith('/matriculas?')));
   await assert.rejects(() => c.listar('pessoas'));
-  await assert.rejects(() => c.listar('transacoes'));
-  for (const p of n.chamadas) assert.ok(!/\/pessoas|transacoes|bbox|\/matriculas\/\d/.test(p), p);
+  await assert.rejects(() => c.ler('transacoes', 1));
+  assert.deepEqual(n.chamadas, []);
 });
 
-test('só comum/nucleo-cliente.ts chama urbiVerso.modulo (D-140)', () => {
-  const chamam = [...arquivosTs(join(RAIZ_APP, 'frontend')), ...arquivosTs(join(RAIZ_APP, 'comum')), ...arquivosTs(join(RAIZ_APP, 'backend'))]
-    .filter((f) => /\.modulo\(\s*['"]/.test(readFileSync(f, 'utf8')))
-    .map((f) => relative(RAIZ_APP, f));
-  assert.deepEqual(chamam, ['comum/nucleo-cliente.ts']);
-  for (const f of arquivosTs(join(RAIZ_APP, 'frontend'))) {
-    assert.ok(!/imobiliario-[a-z]/.test(readFileSync(f, 'utf8')), `${f} usa componente imobiliario-*`);
+test('nenhum arquivo do frontend ou de comum/ chama o módulo pelo navegador (D-140)', () => {
+  const proibido = /\.\s*modulo\s*\(|\/modulos\/|imobiliario-[a-z]/;
+  for (const ruim of ["urbiVerso.modulo('imobiliario', '/lotes')", 'uv().modulo(slug, x)', "uv().api('/modulos/imobiliario/lotes')", '`/modulos/${slug}/lotes`']) assert.match(ruim, proibido);
+  const arquivos = [...arquivosTs(join(RAIZ_APP, 'frontend')), ...arquivosTs(join(RAIZ_APP, 'comum'))];
+  assert.ok(arquivos.length > 20);
+  assert.deepEqual(arquivos.filter((f) => proibido.test(readFileSync(f, 'utf8'))).map((f) => relative(RAIZ_APP, f)), []);
+});
+
+// ------------------------------------------------------------ rotas /imobiliario
+
+const SIGILOSOS = {
+  texto_completo_certidao: 'SEGREDO', proprietarios_certidao: [{ nome: 'SEGREDO' }], onus_certidao: ['SEGREDO'],
+  proprietarios: { origem: 'certidao', itens: [{ nome: 'SEGREDO', cpf: 'SEGREDO' }] }, url_externa_certidao: 'SEGREDO', numero_ultimo_ato: 'SEGREDO', removido_em: null,
+};
+
+/** `req.modulos.imobiliario` com `chamar`: `total` matrículas (a listagem pagina, o detalhe traz a certidão) e um lote. */
+function imobiliarioFalso(total = 3, erro?: Record<string, unknown>) {
+  const chamadas: { metodo: string; caminho: string; query?: Record<string, any> }[] = [];
+  const matricula = (id: number) => ({ id, id_legivel: `Mat. ${id} — 2° CRI/DF`, numero: id, cri: 2, uf: 'DF', status: 'ativa', area: '250.00', confiabilidade: 'alta', ...SIGILOSOS });
+  const lote = { id: 1, id_legivel: 'QD A LT 1', parcelamento_id: 7, area_efetiva: 250, conjunto: null, matricula: matricula(1), pessoas: [{ nome: 'SEGREDO' }] };
+  const chamar = async (metodo: string, caminho: string, opcoes?: { query?: Record<string, any> }) => {
+    chamadas.push({ metodo, caminho, ...(opcoes?.query ? { query: opcoes.query } : {}) });
+    if (erro) throw Object.assign(new Error('recusado'), erro);
+    const [, colecao, id] = caminho.split('/');
+    if (id) {
+      const achado = colecao === 'matriculas' ? (Number(id) <= total ? matricula(Number(id)) : null) : Number(id) === 1 ? lote : null;
+      if (!achado) throw Object.assign(new Error('Não encontrado'), { status: 404, codigo: 'NAO_ENCONTRADO' });
+      return achado;
+    }
+    const { pagina, por_pagina } = opcoes!.query!;
+    const n = colecao === 'matriculas' ? total : 1;
+    const inicio = (pagina - 1) * por_pagina;
+    const dados = Array.from({ length: Math.max(0, Math.min(por_pagina, n - inicio)) }, (_, i) => (colecao === 'matriculas' ? matricula(inicio + i + 1) : lote));
+    return { dados, total: n, pagina, por_pagina, paginas: Math.ceil(n / por_pagina) };
+  };
+  return { chamadas, modulos: { imobiliario: { chamar } } };
+}
+
+/** O cliente da tela sobre o servidor de teste: erro HTTP vira exceção com `status` e `codigo`, como a `ErroApi`. */
+function clienteSobre(s: Awaited<ReturnType<typeof servidor>>) {
+  return criarClienteNucleo(async (caminho) => {
+    const r = await s.chamar('GET', `/imobiliario${caminho}`, undefined, PERFIS.leitura);
+    if (r.status >= 400) throw Object.assign(new Error(r.corpo?.mensagem), { status: r.status, codigo: r.corpo?.codigo });
+    return r.corpo;
+  });
+}
+
+test('matrícula vinculada resolve com 10 001 no núcleo, numa chamada só (#224)', async () => {
+  const f = imobiliarioFalso(10_001);
+  const s = await servidor(rotas, new DadosFalsos(), { modulos: f.modulos });
+  try {
+    const c = clienteSobre(s);
+    const m = await c.ler('matriculas', 10_001);
+    assert.equal(m.estado, 'resolve');
+    assert.equal(m.registro?.id_legivel, 'Mat. 10001 — 2° CRI/DF');
+    assert.deepEqual(f.chamadas, [{ metodo: 'GET', caminho: '/matriculas/10001' }]);
+    assert.equal((await c.ler('matriculas', 10_002)).estado, 'nao_encontrado');
+  } finally {
+    await s.fechar();
   }
+});
+
+test('nenhum campo de matrícula fora da lista fechada sai, nem registro aninhado das outras coleções', async () => {
+  const f = imobiliarioFalso();
+  const s = await servidor(rotas, new DadosFalsos(), { modulos: f.modulos });
+  try {
+    const respostas = [];
+    for (const caminho of ['/imobiliario/matriculas', '/imobiliario/matriculas/2', '/imobiliario/lotes', '/imobiliario/lotes/1']) respostas.push(await s.chamar('GET', caminho, undefined, PERFIS.leitura));
+    for (const r of respostas) {
+      assert.equal(r.status, 200, r.texto);
+      assert.ok(!r.texto.includes('SEGREDO'), r.texto);
+    }
+    const [lista, uma, , lote] = respostas;
+    assert.equal(lista.corpo.dados.length, 3);
+    for (const m of [...lista.corpo.dados, uma.corpo]) assert.deepEqual(Object.keys(m).sort(), [...CAMPOS_MATRICULA].sort());
+    assert.deepEqual(lote.corpo, { id: 1, id_legivel: 'QD A LT 1', parcelamento_id: 7, area_efetiva: 250, conjunto: null });
+  } finally {
+    await s.fechar();
+  }
+});
+
+test('matrícula na lixeira do núcleo segue "não encontrada"', async () => {
+  const modulos = { imobiliario: { chamar: async () => ({ id: 1, numero: 1, removido_em: '2026-12-01T00:00:00Z' }) } };
+  const s = await servidor(rotas, new DadosFalsos(), { modulos });
+  try {
+    assert.equal((await clienteSobre(s).ler('matriculas', 1)).estado, 'nao_encontrado');
+  } finally {
+    await s.fechar();
+  }
+});
+
+test('coleção ou filtro fora da allowlist é recusado antes de chegar ao módulo; o aceito passa', async () => {
+  const f = imobiliarioFalso();
+  const s = await servidor(rotas, new DadosFalsos(), { modulos: f.modulos });
+  try {
+    for (const c of ['pessoas', 'transacoes', 'imoveis', 'constructor', '..%2Fpessoas']) {
+      for (const sufixo of ['', '/1']) {
+        const r = await s.chamar('GET', `/imobiliario/${c}${sufixo}`, undefined, PERFIS.leitura);
+        assert.equal(r.status, 400, `${c}${sufixo}`);
+        assert.equal(r.corpo.codigo, 'COLECAO_NAO_PERMITIDA');
+      }
+    }
+    for (const q of ['lotes?bbox=1,2,3,4', 'lotes?removido=incluir', 'lotes?setor_habitacional_id=1', 'matriculas?numero=1', 'lotes?parcelamento_id=abc', 'lotes?parcelamento_id=0', 'lotes?parcelamento_id=1&parcelamento_id=2']) {
+      const r = await s.chamar('GET', `/imobiliario/${q}`, undefined, PERFIS.leitura);
+      assert.equal(r.status, 400, q);
+      assert.equal(r.corpo.codigo, 'FILTRO_INVALIDO', q);
+    }
+    assert.equal((await s.chamar('GET', '/imobiliario/lotes/1/pessoas')).status, 404);
+    assert.equal((await s.chamar('GET', '/imobiliario/lotes/abc')).status, 404);
+    assert.deepEqual(f.chamadas, []);
+    const ok = await s.chamar('GET', '/imobiliario/lotes?parcelamento_id=7&busca=QD%20A&pagina=1&por_pagina=999', undefined, PERFIS.leitura);
+    assert.equal(ok.status, 200, ok.texto);
+    assert.deepEqual(f.chamadas, [{ metodo: 'GET', caminho: '/lotes', query: { parcelamento_id: 7, busca: 'QD A', pagina: 1, por_pagina: 200 } }]);
+  } finally {
+    await s.fechar();
+  }
+});
+
+test('erro do módulo chega à tela: 403 de flag vira "sem permissão", 5xx e módulo ausente, "indisponível"', async () => {
+  const casos: [Record<string, unknown> | null, number, string, string][] = [
+    [{ status: 403, codigo: 'NUCLEO_FLAG_DESLIGADA' }, 403, 'NUCLEO_FLAG_DESLIGADA', 'sem_permissao'],
+    [{ status: 403, codigo: 'NUCLEO_FLAG_NAO_PEDIDA' }, 403, 'NUCLEO_FLAG_NAO_PEDIDA', 'sem_permissao'],
+    [{ status: 502, codigo: 'MODULO_RESPOSTA_NAO_JSON' }, 502, 'MODULO_RESPOSTA_NAO_JSON', 'indisponivel'],
+    [{}, 500, 'ERRO_INTERNO', 'indisponivel'],
+    [null, 503, 'NUCLEO_INDISPONIVEL', 'indisponivel'],
+  ];
+  for (const [erro, status, codigo, estado] of casos) {
+    const s = await servidor(rotas, new DadosFalsos(), erro ? { modulos: imobiliarioFalso(3, erro).modulos } : {});
+    try {
+      const r = await s.chamar('GET', '/imobiliario/matriculas/1', undefined, PERFIS.leitura);
+      assert.equal(r.status, status);
+      assert.equal(r.corpo.codigo, codigo);
+      const c = clienteSobre(s);
+      assert.equal((await c.ler('matriculas', 1)).estado, estado);
+      assert.equal((await c.listar('lotes')).erro?.estado, estado);
+    } finally {
+      await s.fechar();
+    }
+  }
+});
+
+test('manifesto: cada rota declarada existe no router', () => {
+  const m = JSON.parse(readFileSync(join(RAIZ_APP, 'manifesto.json'), 'utf8'));
+  const existentes = new Set(rotasRegistradas(rotas).map((r) => `${r.metodo} ${r.caminho}`));
+  const declaradas = Object.values(m.rotas as Record<string, { rota: string }>).map((r) => r.rota);
+  assert.ok(declaradas.includes('GET /imobiliario/:colecao') && declaradas.includes('GET /imobiliario/:colecao/:id'));
+  for (const r of declaradas) assert.ok(existentes.has(r), r);
 });
 
 test('manifesto declara o imobiliário com ler nas entidades; objetos ativos casam com o schema', () => {

@@ -1,6 +1,6 @@
 {
   "nome": "Inteligência Imobiliária",
-  "versao": "0.1.4",
+  "versao": "0.1.5",
   "descricao": "Oferta, mercado e território do mercado imobiliário, com dado rastreável",
   "identidade": "rafaleandrog/inteligencia-real-estate::inteligencia_imobiliaria",
   "shell_min": "0.58.1",
@@ -96,6 +96,32 @@
       "icone": "fa-solid fa-gears"
     }
   ],
+  "rotas": {
+    "imobiliario_listar": {
+      "rota": "GET /imobiliario/:colecao",
+      "categoria": "imobiliario",
+      "descricao": "Lista registros vivos de uma coleção do cadastro imobiliário da instância, uma página por vez, com busca por texto e filtro por id. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Recusa coleção ou filtro fora dos aceitos (400), leitura da entidade não liberada pelo admin (403) e módulo imobiliário ausente (503).",
+      "campos": {
+        "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
+        "busca": { "tipo": "texto", "descricao": "Texto procurado no nome ou identificador; em matriculas, no número, CRI ou UF. Não ignora acento." },
+        "parcelamento_id": { "tipo": "inteiro", "descricao": "Só em lotes: id do parcelamento." },
+        "incorporacao_id": { "tipo": "inteiro", "descricao": "Só em lotes e unidades: id da incorporação." },
+        "matricula_id": { "tipo": "inteiro", "descricao": "Só em lotes, glebas e unidades: id da matrícula." },
+        "setor_habitacional_id": { "tipo": "inteiro", "descricao": "Só em parcelamentos: id do setor habitacional." },
+        "pagina": { "tipo": "inteiro", "descricao": "Página, a partir de 1. Padrão 1." },
+        "por_pagina": { "tipo": "inteiro", "descricao": "Itens por página, até 200. Padrão 20." }
+      }
+    },
+    "imobiliario_ler": {
+      "rota": "GET /imobiliario/:colecao/:id",
+      "categoria": "imobiliario",
+      "descricao": "Lê um registro do cadastro imobiliário da instância pelo id, por exemplo o lote ou a matrícula de um vínculo. Só consulta. Matrícula traz só id, id legível, número, CRI, UF, status, área e confiabilidade, sem certidão nem proprietário. Recusa coleção fora das aceitas (400), leitura não liberada pelo admin (403), registro que não existe (404) e módulo imobiliário ausente (503).",
+      "campos": {
+        "colecao": { "tipo": "texto", "obrigatorio": true, "descricao": "lotes, glebas, unidades, parcelamentos, incorporacoes, matriculas ou setores-habitacionais." },
+        "id": { "tipo": "inteiro", "obrigatorio": true, "descricao": "Número do registro na coleção." }
+      }
+    }
+  },
   "dependencias": {
     "urbiverso/modulos-urbiverso::imobiliario": {
       "versao_min": "1.0.0",

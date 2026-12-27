@@ -126,10 +126,10 @@ export function usuarioId(req: Request): number {
   return id;
 }
 
-/** `por_pagina` limitado a 100 na borda da app (spec 6). */
-export function paginacao(req: Request): { pagina: number; por_pagina: number } {
+/** `por_pagina` limitado a 100 na borda da app (spec 6); a leitura do núcleo passa o máximo dele. */
+export function paginacao(req: Request, maximo = 100): { pagina: number; por_pagina: number } {
   const pagina = Math.max(1, Math.trunc(Number(req.query.pagina)) || 1);
-  const por_pagina = Math.min(Math.max(1, Math.trunc(Number(req.query.por_pagina)) || 20), 100);
+  const por_pagina = Math.min(Math.max(1, Math.trunc(Number(req.query.por_pagina)) || 20), maximo);
   return { pagina, por_pagina };
 }
 
