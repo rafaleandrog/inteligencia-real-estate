@@ -165,7 +165,15 @@ export class DadosFalsos {
       }
       if (c.tipo === 'referencia' && c.tabela_ref && !c.tabela_ref.includes('.')) {
         const alvo = this.tab(c.tabela_ref).find((l) => l.id === Number(valor));
-        if (!alvo) throw new ErroDadosFalso('DADOS_REFERENCIA_INVALIDA', `Referência inválida: ${tabela}.${col} → ${c.tabela_ref}#${valor}`);
+        if (!alvo) {
+          // Forma do SDK 131 (banco-de-dados.md, códigos de erro). A dos itens de `detalhes` não é documentada: aqui é suposição.
+          const recusa = `registro ${valor} não encontrado em "${c.tabela_ref}"`;
+          throw Object.assign(new ErroDadosFalso('DADOS_REFERENCIA_INVALIDA', `Erros de referência: ${recusa}`), {
+            status: 422,
+            campo: col,
+            detalhes: [{ campo: col, mensagem: recusa }],
+          });
+        }
       }
     }
   }

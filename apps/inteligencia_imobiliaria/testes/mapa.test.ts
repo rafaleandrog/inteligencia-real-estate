@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rotas } from '../backend/rotas';
 import { esquecerSemente } from '../backend/semente';
+import { aoTrocarTema } from '../frontend/componentes/cores';
 import { mediana, percentil, resumo } from '../backend/metricas/estatistica';
 import { DadosFalsos, PERFIS, RAIZ_APP, servidor } from './infra';
 import { ArquivosFalsos, aba, csvDaAba } from './arquivos-falsos';
@@ -66,5 +67,41 @@ test('mapa: pontos de lançamentos só com coordenada e âncoras por grupo', asy
     assert.equal(a.corpo.total, 9);
   } finally {
     await s.fechar();
+  }
+});
+
+test('mapa: a paleta reamostra ao trocar de tema ou só de esquema, e desconecta', () => {
+  const originais = ['MutationObserver', 'document'].map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)] as const);
+  const html = {};
+  let disparar = (_atributo: string) => {};
+  class ObservadorFalso {
+    constructor(private cb: () => void) {}
+    observe(alvo: unknown, opcoes: { attributes?: boolean; attributeFilter?: string[] }) {
+      disparar = (atributo) => {
+        if (alvo === html && opcoes.attributes && (opcoes.attributeFilter?.includes(atributo) ?? true)) this.cb();
+      };
+    }
+    disconnect() {
+      disparar = () => {};
+    }
+  }
+  try {
+    Object.defineProperty(globalThis, 'MutationObserver', { configurable: true, value: ObservadorFalso });
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: html } });
+    let chamadas = 0;
+    const parar = aoTrocarTema(() => chamadas++);
+    disparar('data-theme');
+    assert.equal(chamadas, 1, 'troca de tema');
+    disparar('data-esquema');
+    assert.equal(chamadas, 2, 'troca só de esquema');
+    parar();
+    disparar('data-theme');
+    disparar('data-esquema');
+    assert.equal(chamadas, 2, 'desconectado');
+  } finally {
+    for (const [nome, descritor] of originais) {
+      if (descritor) Object.defineProperty(globalThis, nome, descritor);
+      else Reflect.deleteProperty(globalThis, nome);
+    }
   }
 });

@@ -5,6 +5,7 @@ import { numero, dataISO, booleano, coordenada, precoM2, precoNumero, urlSegura 
 import { gerarCsv, lerCsv } from '../comum/csv';
 import { caixa, metricas, pontoNoPoligono, validarGeometria } from '../comum/geo';
 import { lerGeoArquivo } from '../backend/importacao/geoarquivo';
+import { responderErro } from '../backend/rotas/comum';
 
 test('número: os formatos que o site aceita (paridade com src/normalize.js)', () => {
   const casos: [unknown, number | null][] = [
@@ -85,4 +86,23 @@ test('KML e KMZ: feições com nome, propriedades e geometria; formato conferido
   const gj = lerGeoArquivo(strToU8(JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { name: 'A' }, geometry: { type: 'Point', coordinates: [-47.9, -15.8] } }] })));
   assert.equal(gj.feicoes[0].nome, 'A');
   assert.throws(() => lerGeoArquivo(strToU8('não é geo')));
+});
+
+test('referência inexistente sai como DADOS_VALIDACAO_FALHOU com detalhes em texto', () => {
+  const responder = (erro: unknown) => {
+    const r: any = { headersSent: false };
+    r.status = (c: number) => ((r.codigo = c), r);
+    r.json = (b: unknown) => ((r.corpo = b), r);
+    responderErro(erro, r, () => assert.fail('foi para next'));
+    assert.equal(r.codigo, 422);
+    assert.equal(r.corpo.codigo, 'DADOS_VALIDACAO_FALHOU');
+    return r.corpo.detalhes;
+  };
+  const mensagem = 'Erros de referência: registro 99 não encontrado em "pais"';
+  const sdk = (detalhes: unknown) => Object.assign(new Error(mensagem), { codigo: 'DADOS_REFERENCIA_INVALIDA', status: 422, campo: 'pai_id', detalhes });
+  assert.deepEqual(responder(sdk([{ campo: 'pai_id', mensagem: 'registro 99 não encontrado em "pais"' }])), ['registro 99 não encontrado em "pais"']);
+  assert.deepEqual(responder(sdk(['pai_id: não existe'])), ['pai_id: não existe']);
+  assert.deepEqual(responder(sdk([{ campo: 'pai_id', valor: 99 }])), [mensagem]);
+  assert.deepEqual(responder(sdk(undefined)), [mensagem]);
+  assert.deepEqual(responder(new Error(mensagem)), [mensagem]);
 });

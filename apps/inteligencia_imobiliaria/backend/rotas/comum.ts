@@ -84,9 +84,14 @@ export function responderErro(erro: unknown, res: Response, next: NextFunction):
     });
     return;
   }
-  // banco-de-dados.md: no `req.dados`, opções, intervalo, obrigatório e geometria chegam como exceção "Erros de validação: …".
-  if (typeof e?.message === 'string' && e.status === undefined && /^Erros de validação|não encontrado em "|DADOS_REFERENCIA_INVALIDA/.test(e.message)) {
-    res.status(422).json({ erro: true, codigo: 'DADOS_VALIDACAO_FALHOU', mensagem: 'Dados recusados pela validação.', detalhes: [e.message] });
+  // banco-de-dados.md: no `req.dados`, opções, intervalo, obrigatório e geometria chegam como exceção "Erros de validação: …";
+  // a referência que não existe traz `codigo` e `status` (SDK 131) ou, na forma antiga, só a mensagem.
+  const referencia = e?.codigo === 'DADOS_REFERENCIA_INVALIDA';
+  if (typeof e?.message === 'string' && (referencia || (e.status === undefined && /^Erros de validação|não encontrado em "|DADOS_REFERENCIA_INVALIDA/.test(e.message)))) {
+    // A forma dos itens de `detalhes` não é documentada: sem texto em todos eles, vale a mensagem, nunca JSON cru.
+    const itens: unknown[] = referencia && Array.isArray(e.detalhes) ? e.detalhes.map((d) => (typeof d === 'string' ? d : d?.mensagem)) : [];
+    const detalhes = itens.length && itens.every((t) => typeof t === 'string' && t !== '') ? itens : [e.message];
+    res.status(422).json({ erro: true, codigo: 'DADOS_VALIDACAO_FALHOU', mensagem: 'Dados recusados pela validação.', detalhes });
     return;
   }
   if (typeof e?.status === 'number' && e.status >= 400 && e.status < 500 && typeof e.codigo === 'string') {
