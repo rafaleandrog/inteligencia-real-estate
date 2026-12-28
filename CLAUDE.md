@@ -10,6 +10,7 @@ Para regras de código, arquitetura e data contract, consulte `AGENTS.md`.
 - **App UrbiVerso** (`apps/inteligencia_imobiliaria/`, `scripts/`, `migracao/`, `qa-relatorios/`):
   `KIT.md` e as skills do kit em `.claude/skills/`. Revisão com `revisar-pr-apps`.
   A spec é `docs/SPEC_URBIVERSO.md`; o escopo do MVP, `docs/MVP_PROPOSTA.md`.
+  Versão nova da app sobe só o último número (`0.1.x`), até o dono dizer outra coisa.
 
 **Antes de tocar na app, leia o [`KIT.md`](./KIT.md) por completo.**
 Ele traz as regras da plataforma urbiverso e é mantido pelo time urbiverso.
