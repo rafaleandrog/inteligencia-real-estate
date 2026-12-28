@@ -671,7 +671,8 @@ projeção, sem mudar schema. O ZIP do pacote com proveniência (D-28) usa bibli
 - `versao` do manifesto nasce em `0.1.0` e avança a cada release que muda `schema.json`, traz
   migração **ou mexe em `shell_min`/`sdk_min`** — são os quatro gatilhos da regra única de
   versionamento (C-09). Subir o SDK compilado num release sem mudar código também sobe `sdk_min`
-  e, por tabela, `versao`.
+  e, por tabela, `versao`. Por decisão do dono (2026-12-28), versão nova sobe só o último
+  número, na série `0.1.x`, até o dono dizer outra coisa.
 
 ### 3.4 Multi-local (D-08)
 
